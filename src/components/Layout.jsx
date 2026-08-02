@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
@@ -8,12 +8,15 @@ import {
   Timer, 
   BarChart2, 
   LogOut,
-  BookOpen
+  BookOpen,
+  Menu,
+  X
 } from 'lucide-react';
 
 export default function Layout() {
   const { logout, currentUser } = useAuth();
   const navigate = useNavigate();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   async function handleLogout() {
     try {
@@ -34,12 +37,41 @@ export default function Layout() {
 
   return (
     <div className="app-container">
-      <aside className="sidebar">
-        <div className="flex items-center gap-3 mb-8 px-2">
+      {/* Mobile Header */}
+      <div className="mobile-header">
+        <div className="flex items-center gap-2">
           <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
             <BookOpen size={18} color="white" />
           </div>
           <h2 className="text-xl m-0 text-gradient">Study Manager</h2>
+        </div>
+        <button className="btn-icon" onClick={() => setIsSidebarOpen(true)}>
+          <Menu size={24} />
+        </button>
+      </div>
+
+      {/* Mobile Sidebar Overlay */}
+      <div 
+        className={`sidebar-overlay ${isSidebarOpen ? 'open' : ''}`}
+        onClick={() => setIsSidebarOpen(false)}
+      ></div>
+
+      <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`}>
+        <div className="flex items-center justify-between mb-8 px-2">
+          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
+            <BookOpen size={18} color="white" />
+          </div>
+          <h2 className="text-xl m-0 text-gradient">Study Manager</h2>
+          </div>
+          {/* Close button for mobile inside sidebar */}
+          <button 
+            className="btn-icon md:hidden block" 
+            onClick={() => setIsSidebarOpen(false)}
+            style={{ display: window.innerWidth <= 768 ? 'block' : 'none' }}
+          >
+            <X size={24} />
+          </button>
         </div>
 
         <nav className="flex flex-col gap-2 flex-1">
@@ -47,6 +79,7 @@ export default function Layout() {
             <NavLink
               key={item.name}
               to={item.path}
+              onClick={() => setIsSidebarOpen(false)}
               className={({ isActive }) => 
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all ${
                   isActive 
