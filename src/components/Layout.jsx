@@ -1,0 +1,84 @@
+import React from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { 
+  LayoutDashboard, 
+  Calendar, 
+  CheckSquare, 
+  Timer, 
+  BarChart2, 
+  LogOut,
+  BookOpen
+} from 'lucide-react';
+
+export default function Layout() {
+  const { logout, currentUser } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+    try {
+      await logout();
+      navigate('/login');
+    } catch (error) {
+      console.error('Failed to log out', error);
+    }
+  }
+
+  const navItems = [
+    { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+    { name: 'Timetable', path: '/timetable', icon: Calendar },
+    { name: 'Weekly Tasks', path: '/tasks', icon: CheckSquare },
+    { name: 'Study Timer', path: '/timer', icon: Timer },
+    { name: 'Analytics', path: '/analytics', icon: BarChart2 },
+  ];
+
+  return (
+    <div className="app-container">
+      <aside className="sidebar">
+        <div className="flex items-center gap-3 mb-8 px-2">
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
+            <BookOpen size={18} color="white" />
+          </div>
+          <h2 className="text-xl m-0 text-gradient">Study Manager</h2>
+        </div>
+
+        <nav className="flex flex-col gap-2 flex-1">
+          {navItems.map((item) => (
+            <NavLink
+              key={item.name}
+              to={item.path}
+              className={({ isActive }) => 
+                `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all ${
+                  isActive 
+                    ? 'bg-accent-primary/10 text-accent-primary font-medium' 
+                    : 'text-text-secondary hover:bg-bg-tertiary hover:text-text-primary'
+                }`
+              }
+              style={({ isActive }) => isActive ? { backgroundColor: 'rgba(99, 102, 241, 0.1)', color: 'var(--accent-primary)' } : {}}
+            >
+              <item.icon size={18} />
+              {item.name}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="mt-auto pt-6 border-t border-bg-tertiary">
+          <div className="px-3 py-2 mb-2 text-sm text-text-secondary truncate">
+            {currentUser?.email}
+          </div>
+          <button 
+            onClick={handleLogout}
+            className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-text-secondary hover:bg-danger/10 hover:text-danger transition-all cursor-pointer bg-transparent border-none text-left font-medium"
+          >
+            <LogOut size={18} />
+            Log Out
+          </button>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
