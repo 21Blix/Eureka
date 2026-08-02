@@ -16,10 +16,8 @@ export default function Timetable() {
     day: 'Monday',
     startTime: '09:00',
     endTime: '10:00',
-    color: '#6366f1' // Default accent color
+    color: '#EF0107' // Default Arsenal Red
   });
-
-  const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#06b6d4'];
 
   useEffect(() => {
     fetchCourses();
@@ -137,18 +135,16 @@ export default function Timetable() {
                 </div>
               </div>
 
-              <div className="form-group mb-0">
-                <label className="form-label">Label Color</label>
-                <div className="flex gap-2 flex-wrap">
-                  {colors.map(color => (
-                    <button
-                      key={color}
-                      type="button"
-                      className={`w-8 h-8 rounded-full cursor-pointer border-2 transition-all ${newCourse.color === color ? 'border-white scale-110' : 'border-transparent'}`}
-                      style={{ backgroundColor: color }}
-                      onClick={() => setNewCourse({...newCourse, color})}
-                    />
-                  ))}
+              <div className="form-group mb-0 flex items-center gap-4">
+                <label className="form-label mb-0">Label Color</label>
+                <div className="flex items-center gap-3">
+                  <input 
+                    type="color" 
+                    className="w-10 h-10 p-0 border-0 bg-transparent rounded cursor-pointer"
+                    value={newCourse.color}
+                    onChange={(e) => setNewCourse({...newCourse, color: e.target.value})}
+                  />
+                  <span className="text-sm font-mono text-muted uppercase">{newCourse.color}</span>
                 </div>
               </div>
 

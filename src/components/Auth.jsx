@@ -40,7 +40,7 @@ export default function Auth() {
           <div className="flex items-center justify-center w-12 h-12 rounded-full mb-4" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
             <BookOpen size={24} color="white" />
           </div>
-          <h2 className="text-2xl mb-1">Study Manager</h2>
+          <h2 className="text-2xl mb-1 text-gradient">Eureka</h2>
           <p className="text-muted text-sm">{isLogin ? 'Welcome back, ready to study?' : 'Create an account to track your studies'}</p>
         </div>
 

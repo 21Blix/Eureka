@@ -1,22 +1,38 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap');
 
 :root {
-  --bg-primary: #0f1117;
-  --bg-secondary: #1a1d27;
-  --bg-tertiary: #252a38;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --accent-primary: #6366f1;
-  --accent-secondary: #8b5cf6;
-  --accent-hover: #4f46e5;
+  /* LIGHT THEME (Arsenal White/Red) */
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #e2e8f0;
+  --text-primary: #063672; /* Arsenal Navy */
+  --text-secondary: #64748b;
+  --accent-primary: #EF0107; /* Arsenal Red */
+  --accent-secondary: #c80106;
+  --accent-hover: #D00005;
   --danger: #ef4444;
   --success: #22c55e;
   --warning: #f59e0b;
-  --glass-bg: rgba(26, 29, 39, 0.7);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(6, 54, 114, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(6, 54, 114, 0.05);
   --transition-fast: 0.2s ease;
   --transition-normal: 0.3s ease;
+}
+
+[data-theme='dark'] {
+  /* DARK THEME (Arsenal Navy/Red) */
+  --bg-primary: #041E42; /* Deep Navy */
+  --bg-secondary: #063672; /* Arsenal Navy */
+  --bg-tertiary: #0A4D9C;
+  --text-primary: #ffffff;
+  --text-secondary: #93c5fd;
+  --accent-primary: #EF0107; /* Arsenal Red */
+  --accent-secondary: #ff4d4f;
+  --accent-hover: #D00005;
+  --glass-bg: rgba(6, 54, 114, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
 
 * {
@@ -133,11 +149,12 @@ h1, h2, h3, h4, h5, h6 {
 .btn-secondary {
   background-color: var(--bg-tertiary);
   color: var(--text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
 }
 
 .btn-secondary:hover {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: var(--bg-secondary);
+  border-color: var(--accent-primary);
 }
 
 .btn-danger {
@@ -376,8 +393,12 @@ h1, h2, h3, h4, h5, h6 {
 
   .main-content {
     margin-left: 0;
-    padding: 1.5rem;
+    padding: 1rem 1rem 2rem 1rem;
     width: 100%;
+  }
+  
+  .card {
+    padding: 1.25rem;
   }
   
   .timer-display {
