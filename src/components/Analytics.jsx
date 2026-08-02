@@ -141,7 +141,7 @@ export default function Analytics() {
         <div className="flex flex-col gap-6">
           
           {/* Trend Line Chart */}
-          <div className="card glass-panel w-full">
+          <div className="card w-full">
             <h3 className="text-xl mb-6">Total Study Time Trend</h3>
             <div className="w-full h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
@@ -199,9 +199,9 @@ export default function Analytics() {
             
             {/* Quick Stats for Selected Week */}
             <div className="lg:col-span-1 flex flex-col gap-4">
-              <div className="card text-center flex flex-col justify-center py-8 glass-panel border-accent-primary/20">
+              <div className="card text-center flex flex-col justify-center py-8 border-accent-primary/20">
                 <h4 className="text-muted mb-2">Total Time (Selected Week)</h4>
-                <div className="text-4xl font-bold text-gradient">
+                <div className="text-4xl font-bold text-primary">
                   {courseData.reduce((acc, curr) => acc + curr.hours, 0).toFixed(1)} <span className="text-xl text-muted">hrs</span>
                 </div>
               </div>

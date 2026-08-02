@@ -66,7 +66,7 @@ export default function Dashboard() {
   return (
     <div className="animate-fade-in">
       <div className="mb-8">
-        <h1 className="text-3xl mb-1 text-gradient">Hello there!</h1>
+        <h1 className="text-3xl mb-1 text-primary font-bold">Hello there!</h1>
         <p className="text-muted text-lg">Today is {dayName}, {dateFormatted}</p>
       </div>
 
@@ -76,7 +76,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Quick Stats Grid */}
           <div className="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6 mb-2">
-            <div className="card glass-panel flex items-center gap-4">
+            <div className="card flex items-center gap-4">
               <div className="p-3 bg-warning/10 text-warning rounded-xl">
                 <AlertCircle size={24} />
               </div>
@@ -86,7 +86,7 @@ export default function Dashboard() {
               </div>
             </div>
             
-            <div className="card glass-panel flex items-center gap-4">
+            <div className="card flex items-center gap-4">
               <div className="p-3 bg-success/10 text-success rounded-xl">
                 <CheckCircle2 size={24} />
               </div>
@@ -96,7 +96,7 @@ export default function Dashboard() {
               </div>
             </div>
             
-            <div className="card glass-panel flex flex-col justify-center gap-2">
+            <div className="card flex flex-col justify-center gap-2">
               <div className="flex justify-between items-center text-sm">
                 <span className="text-muted">Weekly Progress</span>
                 <span className="font-bold text-accent-primary">{progressPercent}%</span>

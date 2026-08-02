@@ -56,10 +56,10 @@ export default function Layout() {
       {/* Mobile Header */}
       <div className="mobile-header">
         <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
-            <BookOpen size={18} color="white" />
+          <div className="flex items-center justify-center w-8 h-8 rounded bg-text-primary">
+            <BookOpen size={16} color="var(--bg-primary)" />
           </div>
-          <h2 className="text-xl m-0 text-gradient font-bold tracking-tight">Eureka</h2>
+          <h2 className="text-xl m-0 text-text-primary font-bold tracking-tight">Eureka</h2>
         </div>
         <div className="flex gap-2">
           <button className="btn-icon" onClick={toggleTheme}>
@@ -78,12 +78,12 @@ export default function Layout() {
       ></div>
 
       <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`}>
-        <div className="flex items-center justify-between mb-8 px-2">
+        <div className="flex items-center justify-between mb-10 px-2">
           <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
-            <BookOpen size={18} color="white" />
+          <div className="flex items-center justify-center w-8 h-8 rounded bg-text-primary">
+            <BookOpen size={16} color="var(--bg-primary)" />
           </div>
-          <h2 className="text-2xl m-0 text-gradient font-bold tracking-tight">Eureka</h2>
+          <h2 className="text-xl m-0 text-text-primary font-bold tracking-tight">Eureka</h2>
           </div>
           {/* Close button for mobile inside sidebar */}
           <button 
@@ -102,13 +102,13 @@ export default function Layout() {
               to={item.path}
               onClick={() => setIsSidebarOpen(false)}
               className={({ isActive }) => 
-                `flex items-center gap-4 px-4 py-3 rounded-xl transition-all ${
+                `flex items-center gap-4 px-4 py-3 transition-all ${
                   isActive 
-                    ? 'font-semibold shadow-sm' 
-                    : 'text-text-secondary hover:bg-bg-tertiary hover:text-text-primary'
+                    ? 'font-semibold text-text-primary' 
+                    : 'text-text-secondary hover:text-text-primary'
                 }`
               }
-              style={({ isActive }) => isActive ? { backgroundColor: 'var(--bg-tertiary)', color: 'var(--accent-primary)', borderLeft: '4px solid var(--accent-primary)' } : { borderLeft: '4px solid transparent' }}
+              style={({ isActive }) => isActive ? { borderLeft: '3px solid var(--accent-primary)', marginLeft: '-2px' } : { borderLeft: '3px solid transparent', marginLeft: '-2px' }}
             >
               <item.icon size={18} />
               {item.name}
@@ -116,21 +116,22 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="mt-auto pt-6 border-t border-bg-tertiary flex flex-col gap-2">
+        <div className="mt-auto pt-6 border-t border-bg-tertiary flex flex-col gap-1">
+          <div className="px-4 py-3 mb-2 text-xs font-mono text-text-secondary uppercase tracking-wider truncate">
+            {currentUser?.email}
+          </div>
+          
           <button 
             onClick={toggleTheme}
-            className="hidden md:flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-text-secondary hover:bg-bg-tertiary hover:text-text-primary transition-all cursor-pointer bg-transparent border-none text-left font-medium"
+            className="hidden md:flex items-center gap-4 px-4 py-3 w-full text-text-secondary hover:text-text-primary transition-all cursor-pointer bg-transparent border-none text-left font-medium"
           >
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
           </button>
           
-          <div className="px-3 py-2 text-sm text-text-secondary truncate bg-bg-primary rounded-lg border border-bg-tertiary">
-            {currentUser?.email}
-          </div>
           <button 
             onClick={handleLogout}
-            className="flex items-center gap-3 px-3 py-2.5 w-full rounded-lg text-text-secondary hover:bg-danger/10 hover:text-danger transition-all cursor-pointer bg-transparent border-none text-left font-medium"
+            className="flex items-center gap-4 px-4 py-3 w-full text-text-secondary hover:text-danger transition-all cursor-pointer bg-transparent border-none text-left font-medium"
           >
             <LogOut size={18} />
             Log Out

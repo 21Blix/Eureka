@@ -35,12 +35,12 @@ export default function Auth() {
 
   return (
     <div className="auth-container">
-      <div className="card glass-panel auth-card animate-fade-in">
+      <div className="card auth-card animate-fade-in">
         <div className="flex flex-col items-center mb-8">
           <div className="flex items-center justify-center w-12 h-12 rounded-full mb-4" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
             <BookOpen size={24} color="white" />
           </div>
-          <h2 className="text-2xl mb-1 text-gradient">Eureka</h2>
+          <h2 className="text-2xl mb-1 text-primary font-bold">Eureka</h2>
           <p className="text-muted text-sm">{isLogin ? 'Welcome back, ready to study?' : 'Create an account to track your studies'}</p>
         </div>
 

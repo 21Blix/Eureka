@@ -93,7 +93,7 @@ export default function StudyTimer() {
 
   return (
     <div className="animate-fade-in flex flex-col items-center justify-center min-h-[80vh]">
-      <div className="card glass-panel text-center max-w-md w-full">
+      <div className="card text-center max-w-md w-full">
         <h2 className="text-2xl mb-2">Focus Session</h2>
         <p className="text-muted mb-6">Track your study time and stay productive</p>
         

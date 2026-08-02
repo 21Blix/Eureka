@@ -154,7 +154,7 @@ export default function WeeklyTasks() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="flex flex-col gap-4">
             
-            <div className="card glass-panel mb-2 p-4">
+            <div className="card mb-2 p-4">
               <form onSubmit={handleAddCustomTask} className="flex gap-3 m-0">
                 <input 
                   type="text"
@@ -179,7 +179,7 @@ export default function WeeklyTasks() {
               </div>
             ) : (
               tasks.filter(t => !t.completed).map(task => (
-                <div key={task.id} className="card glass-panel flex flex-col gap-3">
+                <div key={task.id} className="card flex flex-col gap-3">
                   <div className="flex items-center gap-3">
                     <button 
                       className="btn-icon p-0 text-text-secondary hover:text-success"
