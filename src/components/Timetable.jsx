@@ -28,9 +28,7 @@ export default function Timetable() {
     try {
       const q = query(
         collection(db, 'timetable'), 
-        where('userId', '==', currentUser.uid),
-        orderBy('day'),
-        orderBy('startTime')
+        where('userId', '==', currentUser.uid)
       );
       const querySnapshot = await getDocs(q);
       const coursesData = [];

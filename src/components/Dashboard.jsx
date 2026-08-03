@@ -27,12 +27,16 @@ export default function Dashboard() {
       // 1. Fetch Today's Classes
       const classesQ = query(
         collection(db, 'timetable'),
-        where('userId', '==', currentUser.uid),
-        where('day', '==', dayName)
+        where('userId', '==', currentUser.uid)
       );
       const classesSnap = await getDocs(classesQ);
       const classesData = [];
-      classesSnap.forEach(doc => classesData.push({ id: doc.id, ...doc.data() }));
+      classesSnap.forEach(doc => {
+        const data = doc.data();
+        if (data.day === dayName) {
+          classesData.push({ id: doc.id, ...data });
+        }
+      });
       // Sort manually since we are filtering by day and Firestore requires compound index if we order
       classesData.sort((a, b) => a.startTime.localeCompare(b.startTime));
       setTodayClasses(classesData);

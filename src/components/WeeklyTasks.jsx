@@ -54,6 +54,8 @@ export default function WeeklyTasks() {
               courseName,
               weekStart: currentStart.toISOString(),
               completed: false,
+              topicStudied: false,
+              writtenToNotebook: false,
               notes: '',
               createdAt: Timestamp.now()
             })
@@ -78,13 +80,53 @@ export default function WeeklyTasks() {
     setLoading(false);
   }
 
+  async function toggleTaskCheckpoint(taskId, field, currentFieldValue) {
+    try {
+      const task = tasks.find(t => t.id === taskId);
+      const updatedFieldValue = !currentFieldValue;
+      
+      const updateData = { [field]: updatedFieldValue };
+      
+      const otherField = field === 'topicStudied' ? 'writtenToNotebook' : 'topicStudied';
+      // Default to false if undefined for older tasks
+      const otherFieldValue = task[otherField] || false; 
+      
+      const isCompleted = updatedFieldValue && otherFieldValue;
+      
+      updateData.completed = isCompleted;
+      if (isCompleted) {
+        updateData.completedAt = Timestamp.now();
+      }
+      
+      await updateDoc(doc(db, 'tasks', taskId), updateData);
+      
+      setTasks(tasks.map(t => 
+        t.id === taskId 
+          ? { ...t, ...updateData } 
+          : t
+      ));
+    } catch (error) {
+      console.error("Error updating task: ", error);
+    }
+  }
+
   async function toggleTaskCompletion(taskId, currentStatus) {
     try {
-      await updateDoc(doc(db, 'tasks', taskId), {
+      const updateData = {
         completed: !currentStatus,
         completedAt: !currentStatus ? Timestamp.now() : null
-      });
-      setTasks(tasks.map(t => t.id === taskId ? { ...t, completed: !currentStatus } : t));
+      };
+      
+      if (!currentStatus) {
+        updateData.topicStudied = true;
+        updateData.writtenToNotebook = true;
+      } else {
+        updateData.topicStudied = false;
+        updateData.writtenToNotebook = false;
+      }
+
+      await updateDoc(doc(db, 'tasks', taskId), updateData);
+      setTasks(tasks.map(t => t.id === taskId ? { ...t, ...updateData } : t));
     } catch (error) {
       console.error("Error updating task: ", error);
     }
@@ -117,6 +159,8 @@ export default function WeeklyTasks() {
         courseName: customTaskName, // using courseName field for task title
         weekStart: currentStart.toISOString(),
         completed: false,
+        topicStudied: false,
+        writtenToNotebook: false,
         notes: '',
         isCustom: true,
         createdAt: Timestamp.now()
@@ -128,6 +172,8 @@ export default function WeeklyTasks() {
         courseName: customTaskName,
         weekStart: currentStart.toISOString(),
         completed: false,
+        topicStudied: false,
+        writtenToNotebook: false,
         notes: '',
         isCustom: true,
       }]);
@@ -180,14 +226,24 @@ export default function WeeklyTasks() {
             ) : (
               tasks.filter(t => !t.completed).map(task => (
                 <div key={task.id} className="card flex flex-col gap-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 mb-2">
+                    <h4 className="text-lg m-0 flex-1 font-semibold">{task.courseName}</h4>
+                  </div>
+                  <div className="flex flex-col gap-2 mb-2">
                     <button 
-                      className="btn-icon p-0 text-text-secondary hover:text-success"
-                      onClick={() => toggleTaskCompletion(task.id, task.completed)}
+                      className={`flex items-center gap-3 p-2 rounded-lg transition-colors text-left ${task.topicStudied ? 'bg-success/10 text-success' : 'hover:bg-bg-primary text-text-secondary'}`}
+                      onClick={() => toggleTaskCheckpoint(task.id, 'topicStudied', task.topicStudied || false)}
                     >
-                      <Circle size={24} />
+                      {task.topicStudied ? <CheckCircle2 size={20} /> : <Circle size={20} />}
+                      <span>Topic Studied</span>
                     </button>
-                    <h4 className="text-lg m-0 flex-1">{task.courseName}</h4>
+                    <button 
+                      className={`flex items-center gap-3 p-2 rounded-lg transition-colors text-left ${task.writtenToNotebook ? 'bg-success/10 text-success' : 'hover:bg-bg-primary text-text-secondary'}`}
+                      onClick={() => toggleTaskCheckpoint(task.id, 'writtenToNotebook', task.writtenToNotebook || false)}
+                    >
+                      {task.writtenToNotebook ? <CheckCircle2 size={20} /> : <Circle size={20} />}
+                      <span>Written to Notebook</span>
+                    </button>
                   </div>
                   <textarea
                     className="form-input text-sm resize-none bg-bg-primary/50"
