@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase';
-import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { format, startOfWeek } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { Clock, BookOpen, AlertCircle, CheckCircle2, ChevronRight } from 'lucide-react';
@@ -24,7 +24,13 @@ export default function Dashboard() {
   async function fetchDashboardData() {
     setLoading(true);
     try {
-      // 1. Fetch Today's Classes
+      // 1. Fetch courses map for name/color lookups
+      const coursesQ = query(collection(db, 'courses'), where('userId', '==', currentUser.uid));
+      const coursesSnap = await getDocs(coursesQ);
+      const coursesMap = {};
+      coursesSnap.forEach(doc => { coursesMap[doc.id] = doc.data(); });
+
+      // 2. Fetch Today's Classes from timetable, join with courses
       const classesQ = query(
         collection(db, 'timetable'),
         where('userId', '==', currentUser.uid)
@@ -34,14 +40,19 @@ export default function Dashboard() {
       classesSnap.forEach(doc => {
         const data = doc.data();
         if (data.day === dayName) {
-          classesData.push({ id: doc.id, ...data });
+          const courseInfo = data.courseId ? coursesMap[data.courseId] : null;
+          classesData.push({
+            id: doc.id,
+            ...data,
+            courseName: courseInfo ? courseInfo.name : (data.name || 'Unknown Course'),
+            color: courseInfo ? courseInfo.color : (data.color || 'var(--accent-primary)'),
+          });
         }
       });
-      // Sort manually since we are filtering by day and Firestore requires compound index if we order
       classesData.sort((a, b) => a.startTime.localeCompare(b.startTime));
       setTodayClasses(classesData);
 
-      // 2. Fetch Tasks Stats for current week
+      // 3. Fetch Tasks Stats for current week
       const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 });
       const tasksQ = query(
         collection(db, 'tasks'),
@@ -133,9 +144,9 @@ export default function Dashboard() {
               ) : (
                 <div className="flex flex-col gap-3">
                   {todayClasses.map(cls => (
-                    <div key={cls.id} className="p-4 rounded-xl border border-bg-tertiary bg-bg-primary/50 flex justify-between items-center border-l-4" style={{ borderLeftColor: cls.color || 'var(--accent-primary)' }}>
+                    <div key={cls.id} className="p-4 rounded-xl border border-bg-tertiary bg-bg-primary/50 flex justify-between items-center border-l-4" style={{ borderLeftColor: cls.color }}>
                       <div>
-                        <h4 className="font-semibold text-lg">{cls.name}</h4>
+                        <h4 className="font-semibold text-lg">{cls.courseName}</h4>
                       </div>
                       <div className="flex items-center gap-2 text-muted bg-bg-secondary px-3 py-1.5 rounded-lg text-sm">
                         <Clock size={14} />

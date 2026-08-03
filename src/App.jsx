@@ -5,6 +5,7 @@ import Layout from './components/Layout';
 import Auth from './components/Auth';
 // Placeholder components, will create these next
 import Dashboard from './components/Dashboard';
+import Courses from './components/Courses';
 import Timetable from './components/Timetable';
 import WeeklyTasks from './components/WeeklyTasks';
 import StudyTimer from './components/StudyTimer';
@@ -28,6 +29,7 @@ function App() {
             </PrivateRoute>
           }>
             <Route index element={<Dashboard />} />
+            <Route path="courses" element={<Courses />} />
             <Route path="timetable" element={<Timetable />} />
             <Route path="tasks" element={<WeeklyTasks />} />
             <Route path="timer" element={<StudyTimer />} />

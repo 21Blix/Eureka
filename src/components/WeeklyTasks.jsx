@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../firebase';
 import { collection, query, where, getDocs, addDoc, updateDoc, doc, Timestamp } from 'firebase/firestore';
-import { format, startOfWeek, endOfWeek, isBefore, startOfToday } from 'date-fns';
-import { CheckCircle2, Circle, AlertCircle } from 'lucide-react';
+import { format, startOfWeek, endOfWeek } from 'date-fns';
+import { CheckCircle2, Circle } from 'lucide-react';
 
 export default function WeeklyTasks() {
   const { currentUser } = useAuth();
@@ -22,11 +22,19 @@ export default function WeeklyTasks() {
   async function generateAndFetchTasks() {
     setLoading(true);
     try {
-      // 1. Fetch distinct courses from timetable
-      const timetableQ = query(collection(db, 'timetable'), where('userId', '==', currentUser.uid));
-      const timetableSnap = await getDocs(timetableQ);
-      const uniqueCourses = new Set();
-      timetableSnap.forEach(doc => uniqueCourses.add(doc.data().name));
+      // 1. Fetch distinct courses from 'courses' collection
+      const coursesQ = query(collection(db, 'courses'), where('userId', '==', currentUser.uid));
+      const coursesSnap = await getDocs(coursesQ);
+      const coursesMap = {};
+      const coursesToGenerate = [];
+      
+      coursesSnap.forEach(doc => {
+        const data = doc.data();
+        coursesMap[doc.id] = data;
+        if (data.generateTasks !== false) {
+          coursesToGenerate.push({ id: doc.id, name: data.name });
+        }
+      });
       
       // 2. Fetch all tasks for this week
       const tasksQ = query(
@@ -36,22 +44,31 @@ export default function WeeklyTasks() {
       );
       const tasksSnap = await getDocs(tasksQ);
       
-      const existingTaskCourses = new Set();
+      const existingTaskCourseIds = new Set();
       const loadedTasks = [];
+      
       tasksSnap.forEach(doc => {
         const data = doc.data();
-        existingTaskCourses.add(data.courseName);
-        loadedTasks.push({ id: doc.id, ...data });
+        if (data.courseId) existingTaskCourseIds.add(data.courseId);
+        
+        loadedTasks.push({ 
+          id: doc.id, 
+          ...data,
+          displayCourseName: data.courseId && coursesMap[data.courseId] 
+            ? coursesMap[data.courseId].name 
+            : data.courseName
+        });
       });
 
       // 3. Generate missing tasks for the current week
       const newTasksPromises = [];
-      uniqueCourses.forEach(courseName => {
-        if (!existingTaskCourses.has(courseName)) {
+      coursesToGenerate.forEach(course => {
+        if (!existingTaskCourseIds.has(course.id)) {
           newTasksPromises.push(
             addDoc(collection(db, 'tasks'), {
               userId: currentUser.uid,
-              courseName,
+              courseId: course.id,
+              courseName: course.name,
               weekStart: currentStart.toISOString(),
               completed: false,
               topicStudied: false,
@@ -68,7 +85,16 @@ export default function WeeklyTasks() {
         // re-fetch after generating
         const updatedTasksSnap = await getDocs(tasksQ);
         const finalTasks = [];
-        updatedTasksSnap.forEach(d => finalTasks.push({ id: d.id, ...d.data() }));
+        updatedTasksSnap.forEach(d => {
+          const data = d.data();
+          finalTasks.push({ 
+            id: d.id, 
+            ...data,
+            displayCourseName: data.courseId && coursesMap[data.courseId] 
+              ? coursesMap[data.courseId].name 
+              : data.courseName
+          });
+        });
         setTasks(finalTasks);
       } else {
         setTasks(loadedTasks);
@@ -140,7 +166,6 @@ export default function WeeklyTasks() {
     }
   }
 
-  // Handle local state notes update before saving to DB
   const handleNotesChange = (taskId, value) => {
     setTasks(tasks.map(t => t.id === taskId ? { ...t, notes: value } : t));
   };
@@ -156,7 +181,7 @@ export default function WeeklyTasks() {
     try {
       const docRef = await addDoc(collection(db, 'tasks'), {
         userId: currentUser.uid,
-        courseName: customTaskName, // using courseName field for task title
+        courseName: customTaskName,
         weekStart: currentStart.toISOString(),
         completed: false,
         topicStudied: false,
@@ -170,6 +195,7 @@ export default function WeeklyTasks() {
         id: docRef.id,
         userId: currentUser.uid,
         courseName: customTaskName,
+        displayCourseName: customTaskName,
         weekStart: currentStart.toISOString(),
         completed: false,
         topicStudied: false,
@@ -197,96 +223,104 @@ export default function WeeklyTasks() {
       {loading ? (
         <div className="flex justify-center p-8 text-muted">Loading your tasks...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="flex flex-col gap-4">
-            
-            <div className="card mb-2 p-4">
-              <form onSubmit={handleAddCustomTask} className="flex gap-3 m-0">
-                <input 
-                  type="text"
-                  className="form-input flex-1 py-2"
-                  placeholder="Add a custom one-off task..."
-                  value={customTaskName}
-                  onChange={(e) => setCustomTaskName(e.target.value)}
-                />
-                <button type="submit" className="btn btn-primary py-2 px-4 whitespace-nowrap">
-                  Add Task
-                </button>
-              </form>
-            </div>
+        <div className="flex flex-col gap-8">
+          
+          <div className="card max-w-2xl">
+            <form onSubmit={handleAddCustomTask} className="flex gap-3 m-0">
+              <input 
+                type="text"
+                className="form-input flex-1 py-2"
+                placeholder="Add a custom one-off task..."
+                value={customTaskName}
+                onChange={(e) => setCustomTaskName(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary py-2 px-4 whitespace-nowrap">
+                Add Task
+              </button>
+            </form>
+          </div>
 
+          <div className="flex flex-col gap-4">
             <h3 className="text-xl mb-2 flex items-center gap-2">
               <Circle size={20} className="text-warning"/> Pending Tasks
             </h3>
+            
             {tasks.filter(t => !t.completed).length === 0 ? (
               <div className="card text-center py-8 text-muted border-dashed">
                 <CheckCircle2 size={32} className="mx-auto mb-2 text-success opacity-50" />
                 <p>All caught up for this week!</p>
               </div>
             ) : (
-              tasks.filter(t => !t.completed).map(task => (
-                <div key={task.id} className="card flex flex-col gap-3">
-                  <div className="flex items-center gap-3 mb-2">
-                    <h4 className="text-lg m-0 flex-1 font-semibold">{task.courseName}</h4>
+              <div className="grid grid-cols-1 gap-4">
+                {tasks.filter(t => !t.completed).map(task => (
+                  <div key={task.id} className="card">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                      <h4 className="text-lg m-0 font-semibold">{task.displayCourseName}</h4>
+                      
+                      <button 
+                        className={`flex items-center justify-center gap-2 p-2 rounded-lg transition-colors border ${task.topicStudied ? 'bg-success/10 border-success/20 text-success' : 'hover:bg-bg-primary text-text-secondary border-bg-tertiary'}`}
+                        onClick={() => toggleTaskCheckpoint(task.id, 'topicStudied', task.topicStudied || false)}
+                      >
+                        {task.topicStudied ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+                        <span className="text-sm font-medium">Topic Studied</span>
+                      </button>
+
+                      <button 
+                        className={`flex items-center justify-center gap-2 p-2 rounded-lg transition-colors border ${task.writtenToNotebook ? 'bg-success/10 border-success/20 text-success' : 'hover:bg-bg-primary text-text-secondary border-bg-tertiary'}`}
+                        onClick={() => toggleTaskCheckpoint(task.id, 'writtenToNotebook', task.writtenToNotebook || false)}
+                      >
+                        {task.writtenToNotebook ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+                        <span className="text-sm font-medium">Written to Notebook</span>
+                      </button>
+                    </div>
+                    
+                    <textarea
+                      className="form-input text-sm resize-none bg-bg-primary/50 mt-4"
+                      placeholder="Add specific notes, assignments, or topics to cover..."
+                      rows={2}
+                      value={task.notes || ''}
+                      onChange={(e) => handleNotesChange(task.id, e.target.value)}
+                      onBlur={(e) => handleNotesBlur(task.id, e.target.value)}
+                    />
                   </div>
-                  <div className="flex flex-col gap-2 mb-2">
-                    <button 
-                      className={`flex items-center gap-3 p-2 rounded-lg transition-colors text-left ${task.topicStudied ? 'bg-success/10 text-success' : 'hover:bg-bg-primary text-text-secondary'}`}
-                      onClick={() => toggleTaskCheckpoint(task.id, 'topicStudied', task.topicStudied || false)}
-                    >
-                      {task.topicStudied ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-                      <span>Topic Studied</span>
-                    </button>
-                    <button 
-                      className={`flex items-center gap-3 p-2 rounded-lg transition-colors text-left ${task.writtenToNotebook ? 'bg-success/10 text-success' : 'hover:bg-bg-primary text-text-secondary'}`}
-                      onClick={() => toggleTaskCheckpoint(task.id, 'writtenToNotebook', task.writtenToNotebook || false)}
-                    >
-                      {task.writtenToNotebook ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-                      <span>Written to Notebook</span>
-                    </button>
-                  </div>
-                  <textarea
-                    className="form-input text-sm resize-none bg-bg-primary/50"
-                    placeholder="Add specific notes, assignments, or topics to cover..."
-                    rows={3}
-                    value={task.notes || ''}
-                    onChange={(e) => handleNotesChange(task.id, e.target.value)}
-                    onBlur={(e) => handleNotesBlur(task.id, e.target.value)}
-                  />
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
 
           <div className="flex flex-col gap-4">
-            <h3 className="text-xl mb-2 flex items-center gap-2">
+            <h3 className="text-xl flex items-center gap-2">
               <CheckCircle2 size={20} className="text-success"/> Completed
             </h3>
+            
             {tasks.filter(t => t.completed).length === 0 ? (
               <div className="card text-center py-8 text-muted border-dashed">
                 <p>No tasks completed yet this week.</p>
               </div>
             ) : (
-              tasks.filter(t => t.completed).map(task => (
-                <div key={task.id} className="card opacity-60 flex flex-col gap-3 transition-opacity hover:opacity-100">
-                  <div className="flex items-center gap-3">
-                    <button 
-                      className="btn-icon p-0 text-success"
-                      onClick={() => toggleTaskCompletion(task.id, task.completed)}
-                    >
-                      <CheckCircle2 size={24} />
-                    </button>
-                    <h4 className="text-lg m-0 flex-1 line-through">{task.courseName}</h4>
-                  </div>
-                  {task.notes && (
-                    <div className="text-sm text-muted bg-bg-primary p-3 rounded-lg">
-                      {task.notes}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {tasks.filter(t => t.completed).map(task => (
+                  <div key={task.id} className="card opacity-60 flex flex-col gap-3 transition-opacity hover:opacity-100">
+                    <div className="flex items-center gap-3">
+                      <button 
+                        className="btn-icon p-0 text-success"
+                        onClick={() => toggleTaskCompletion(task.id, task.completed)}
+                      >
+                        <CheckCircle2 size={24} />
+                      </button>
+                      <h4 className="text-lg m-0 flex-1 line-through">{task.displayCourseName}</h4>
                     </div>
-                  )}
-                </div>
-              ))
+                    {task.notes && (
+                      <div className="text-sm text-muted bg-bg-primary p-3 rounded-lg border border-bg-tertiary">
+                        {task.notes}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
+          
         </div>
       )}
     </div>

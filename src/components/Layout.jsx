@@ -7,8 +7,9 @@ import {
   CheckSquare, 
   Timer, 
   BarChart2, 
-  LogOut,
   BookOpen,
+  Library,
+  LogOut,
   Menu,
   X,
   Sun,
@@ -45,6 +46,7 @@ export default function Layout() {
 
   const navItems = [
     { name: 'Dashboard', path: '/', icon: LayoutDashboard },
+    { name: 'Courses', path: '/courses', icon: Library },
     { name: 'Timetable', path: '/timetable', icon: Calendar },
     { name: 'Weekly Tasks', path: '/tasks', icon: CheckSquare },
     { name: 'Study Timer', path: '/timer', icon: Timer },
@@ -116,26 +118,34 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="mt-auto pt-6 border-t border-bg-tertiary flex flex-col gap-1">
-          <div className="px-4 py-3 mb-2 text-xs font-mono text-text-secondary uppercase tracking-wider truncate">
-            {currentUser?.email}
+        <div className="mt-auto pt-4 border-t border-bg-tertiary flex flex-col">
+          <div className="px-5 py-3 mb-2 flex flex-col gap-1">
+            <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">Account</span>
+            <span className="text-sm font-medium text-text-primary truncate">{currentUser?.email}</span>
           </div>
           
-          <button 
-            onClick={toggleTheme}
-            className="hidden md:flex items-center gap-4 px-4 py-3 w-full text-text-secondary hover:text-text-primary transition-all cursor-pointer bg-transparent border-none text-left font-medium"
-          >
-            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-            {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
-          </button>
-          
-          <button 
-            onClick={handleLogout}
-            className="flex items-center gap-4 px-4 py-3 w-full text-text-secondary hover:text-danger transition-all cursor-pointer bg-transparent border-none text-left font-medium"
-          >
-            <LogOut size={18} />
-            Log Out
-          </button>
+          <div className="px-3 pb-4 flex flex-col gap-2">
+            <button 
+              onClick={toggleTheme}
+              className="hidden md:flex items-center justify-between px-4 py-3 w-full rounded-xl text-text-secondary hover:text-text-primary bg-bg-secondary hover:bg-bg-tertiary transition-all cursor-pointer border-none text-left font-medium group shadow-sm"
+            >
+              <span className="flex items-center gap-3">
+                {theme === 'light' ? <Moon size={18} className="text-accent-secondary" /> : <Sun size={18} className="text-warning" />}
+                {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+              </span>
+              <div className={`w-10 h-5 rounded-full relative transition-colors flex items-center px-1 ${theme === 'dark' ? 'bg-accent-primary' : 'bg-[#d1d5db]'}`}>
+                <div className="w-3.5 h-3.5 rounded-full bg-white transition-all" style={{ transform: theme === 'dark' ? 'translateX(18px)' : 'translateX(0)' }}></div>
+              </div>
+            </button>
+            
+            <button 
+              onClick={handleLogout}
+              className="flex items-center justify-center gap-3 px-4 py-3 w-full rounded-xl text-danger bg-danger/10 hover:bg-danger hover:text-white transition-all cursor-pointer border-none font-bold shadow-sm"
+            >
+              <LogOut size={18} />
+              Sign Out
+            </button>
+          </div>
         </div>
       </aside>
 
