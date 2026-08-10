@@ -35,7 +35,7 @@ export function TimerProvider({ children }) {
   const [startTimestamp, setStartTimestamp] = useState(saved?.startTimestamp ?? null);
   const [selectedCourse, setSelectedCourse] = useState(saved?.selectedCourse ?? '');
   const [selectedCourseColor, setSelectedCourseColor] = useState(saved?.selectedCourseColor ?? '#EF0107');
-  const [goalMinutes, setGoalMinutes] = useState(saved?.goalMinutes ?? -2);
+  const [goalMinutes, setGoalMinutes] = useState(saved?.goalMinutes ?? 0);
   // displaySeconds forces re-render every second
   const [displaySeconds, setDisplaySeconds] = useState(0);
   const tickRef = useRef(null);
@@ -76,7 +76,7 @@ export function TimerProvider({ children }) {
 
   // ── Persist to localStorage whenever relevant state changes ──────────────
   useEffect(() => {
-    if (accumulatedSeconds > 0 || isActive || goalMinutes !== -2) {
+    if (accumulatedSeconds > 0 || isActive || goalMinutes !== 0) {
       saveToStorage({ accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes });
     } else {
       clearStorage();
@@ -119,7 +119,7 @@ export function TimerProvider({ children }) {
     setStartTimestamp(null);
     setAccumulatedSeconds(0);
     setDisplaySeconds(0);
-    setGoalMinutes(-2);
+    setGoalMinutes(0);
     clearStorage();
   }
 
