@@ -590,3 +590,12 @@ h1, h2, h3, h4, h5, h6 {
     min-height: unset;
   }
 }
+
+/* ── Page shell two-column → single column on mobile ───────────────────── */
+@media (max-width: 768px) {
+  [style*="grid-template-columns: 320px"] ,
+  [style*="grid-template-columns: 300px"] {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+}

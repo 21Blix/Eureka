@@ -10,254 +10,202 @@ export default function WeeklyTasks() {
   const [customTaskName, setCustomTaskName] = useState('');
   const [showBacklog, setShowBacklog] = useState(true);
 
-  // Weekly bounds for current week
   const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 });
   const currentStartStr = currentStart.toISOString();
-
-  // Selected week state (defaults to current week)
   const [selectedWeek, setSelectedWeek] = useState(currentStartStr);
 
-  // Synchronize selectedWeek if a new week boundary starts
-  useEffect(() => {
-    setSelectedWeek(currentStartStr);
-  }, [currentStartStr]);
+  useEffect(() => { setSelectedWeek(currentStartStr); }, [currentStartStr]);
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
-        Loading your tasks...
-      </div>
-    );
+    return <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading your tasks...</div>;
   }
 
-  // 1. Gather all unique weeks from the tasks list, ensuring the current week is always present
-  const uniqueWeeks = Array.from(
-    new Set([
-      currentStartStr,
-      ...tasks.map(t => t.weekStart).filter(Boolean)
-    ])
-  ).sort((a, b) => new Date(b) - new Date(a));
+  const uniqueWeeks = Array.from(new Set([currentStartStr, ...tasks.map(t => t.weekStart).filter(Boolean)]))
+    .sort((a, b) => new Date(b) - new Date(a));
 
-  // Determine dates for selected week
   const selectedStart = parseISO(selectedWeek);
   const selectedEnd = endOfWeek(selectedStart, { weekStartsOn: 1 });
 
-  // 2. Build course map for details joining
   const coursesMap = {};
-  courses.forEach(c => {
-    coursesMap[c.id] = c;
-  });
+  courses.forEach(c => { coursesMap[c.id] = c; });
 
-  const processTask = (task) => {
-    const courseInfo = task.courseId ? coursesMap[task.courseId] : null;
+  const processTask = task => {
+    const ci = task.courseId ? coursesMap[task.courseId] : null;
     return {
       ...task,
-      displayCourseName: courseInfo ? courseInfo.name : task.courseName,
-      courseColor: courseInfo ? courseInfo.color || '#EF0107' : (task.isCustom ? '#6366f1' : '#EF0107')
+      displayCourseName: ci ? ci.name : task.courseName,
+      courseColor: ci ? (ci.color || '#EF0107') : (task.isCustom ? '#818cf8' : '#EF0107')
     };
   };
 
-  // 3. Filter active week tasks
-  const activeTasks = tasks
-    .filter(t => t.weekStart === selectedWeek)
-    .map(processTask);
-
-  // 4. Filter backlog tasks (tasks from previous weeks that are not completed)
-  // Only show backlog when viewing the current week
+  const activeTasks = tasks.filter(t => t.weekStart === selectedWeek).map(processTask);
   const backlogTasks = selectedWeek === currentStartStr
     ? tasks.filter(t => t.weekStart < currentStartStr && !t.completed).map(processTask)
     : [];
 
-  // Toggle checkpoint
-  async function toggleTaskCheckpoint(taskId, field, currentFieldValue) {
+  async function toggleTaskCheckpoint(taskId, field, currentVal) {
     const task = tasks.find(t => t.id === taskId);
     if (!task) return;
-
-    const updatedFieldValue = !currentFieldValue;
-    const updateData = { [field]: updatedFieldValue };
-
-    const otherField = field === 'topicStudied' ? 'writtenToNotebook' : 'topicStudied';
-    const otherFieldValue = task[otherField] || false;
-    const isCompleted = updatedFieldValue && otherFieldValue;
-
-    updateData.completed = isCompleted;
-    if (isCompleted) updateData.completedAt = new Date().toISOString();
-
-    await updateTask(taskId, updateData);
+    const updated = !currentVal;
+    const other = field === 'topicStudied' ? task.writtenToNotebook : task.topicStudied;
+    const done = updated && (other || false);
+    await updateTask(taskId, {
+      [field]: updated,
+      completed: done,
+      ...(done ? { completedAt: new Date().toISOString() } : {})
+    });
   }
 
-  // Toggle completion
-  async function toggleTaskCompletion(taskId, currentStatus) {
-    const updateData = {
-      completed: !currentStatus,
-      completedAt: !currentStatus ? new Date().toISOString() : null,
-      topicStudied: !currentStatus,
-      writtenToNotebook: !currentStatus,
-    };
-    await updateTask(taskId, updateData);
+  async function toggleTaskCompletion(taskId, current) {
+    await updateTask(taskId, {
+      completed: !current,
+      completedAt: !current ? new Date().toISOString() : null,
+      topicStudied: !current,
+      writtenToNotebook: !current,
+    });
   }
 
-  // Save notes
   async function handleNotesBlur(taskId, notes) {
     await updateTask(taskId, { notes });
   }
 
-  // Delete Task
   async function handleDeleteTask(taskId) {
-    if (window.confirm('Are you sure you want to delete this task?')) {
-      await deleteTask(taskId);
-    }
+    if (window.confirm('Delete this task?')) await deleteTask(taskId);
   }
 
-  // Add custom task
   async function handleAddCustomTask(e) {
     e.preventDefault();
     if (!customTaskName.trim()) return;
-    try {
-      await addCustomTask(customTaskName.trim());
-      setCustomTaskName('');
-    } catch (error) {
-      console.error('Error adding custom task', error);
-    }
+    try { await addCustomTask(customTaskName.trim()); setCustomTaskName(''); }
+    catch (err) { console.error(err); }
   }
 
   const pendingTasks = activeTasks.filter(t => !t.completed);
   const completedTasks = activeTasks.filter(t => t.completed);
-  
-  // Stats should encompass both active week tasks and backlog tasks currently shown
-  const totalDisplayTasks = activeTasks.length + (showBacklog ? backlogTasks.length : 0);
-  const totalCompletedDisplayTasks = completedTasks.length;
-  const completionRate = totalDisplayTasks > 0 ? Math.round((totalCompletedDisplayTasks / totalDisplayTasks) * 100) : 0;
+  const totalAll = activeTasks.length + (showBacklog ? backlogTasks.length : 0);
+  const totalDone = completedTasks.length;
+  const pct = totalAll > 0 ? Math.round((totalDone / totalAll) * 100) : 0;
 
   return (
-    <div className="animate-fade-in" style={{ paddingBottom: '3rem' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2.5rem', flexWrap: 'wrap', gap: '1.5rem' }}>
+    <div className="animate-fade-in" style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: '3rem' }}>
+
+      {/* Page header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ fontSize: '2.25rem', marginBottom: '0.5rem', fontWeight: 700, letterSpacing: '-0.03em' }}>Weekly Tasks</h1>
-          <p className="text-muted" style={{ fontSize: '1.05rem', fontWeight: 500 }}>
-            {format(selectedStart, 'MMM do')} — {format(selectedEnd, 'MMM do, yyyy')}
+          <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', fontWeight: 800, letterSpacing: '-0.03em', marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+            Weekly Tasks
+          </h1>
+          <p style={{ color: 'var(--text-secondary)', fontWeight: 500, fontSize: '1rem' }}>
+            {format(selectedStart, 'MMM d')} — {format(selectedEnd, 'MMM d, yyyy')}
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          {/* Week Selector Dropdown */}
-          <div className="hover-lift" style={{
-            display: 'flex', alignItems: 'center', gap: '0.75rem',
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--bg-tertiary)',
-            borderRadius: 12, padding: '0.6rem 1rem 0.6rem 1.25rem',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {/* Week selector */}
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: '0.6rem',
+            background: 'var(--bg-secondary)', border: '1px solid var(--bg-tertiary)',
+            borderRadius: 10, padding: '0.55rem 0.9rem',
           }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap', fontWeight: 500 }}>Week:</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>Week</span>
             <select
-              style={{
-                border: 'none', background: 'transparent', color: 'var(--text-primary)',
-                fontFamily: "'Inter', sans-serif", fontWeight: 600, fontSize: '0.9rem',
-                cursor: 'pointer', outline: 'none', minWidth: 170
-              }}
               value={selectedWeek}
-              onChange={(e) => setSelectedWeek(e.target.value)}
+              onChange={e => setSelectedWeek(e.target.value)}
+              style={{ border: 'none', background: 'transparent', color: 'var(--text-primary)', fontFamily: "'Inter', sans-serif", fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer', outline: 'none', minWidth: 160 }}
             >
               {uniqueWeeks.map(wk => {
-                const date = parseISO(wk);
-                const label = wk === currentStartStr
-                  ? `Week of ${format(date, 'MMM do')} (Current)`
-                  : `Week of ${format(date, 'MMM do, yyyy')}`;
-                return <option key={wk} value={wk}>{label}</option>;
+                const d = parseISO(wk);
+                return <option key={wk} value={wk}>{wk === currentStartStr ? `${format(d, 'MMM d')} (Current)` : format(d, 'MMM d, yyyy')}</option>;
               })}
             </select>
           </div>
 
           {/* Progress pill */}
-          {totalDisplayTasks > 0 && (
-            <div className="hover-lift" style={{
-              display: 'flex', alignItems: 'center', gap: '0.75rem',
-              padding: '0.6rem 1.25rem 0.6rem 0.75rem',
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--bg-tertiary)',
-              borderRadius: 999,
-              boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
+          {totalAll > 0 && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: '0.65rem',
+              background: 'var(--bg-secondary)', border: '1px solid var(--bg-tertiary)',
+              borderRadius: 10, padding: '0.55rem 1rem',
             }}>
-              <div style={{ position: 'relative', width: 36, height: 36 }}>
-                <svg width="36" height="36" viewBox="0 0 36 36" style={{ transform: 'rotate(-90deg)' }}>
-                  <circle cx="18" cy="18" r="14" fill="none" stroke="var(--bg-tertiary)" strokeWidth="3.5" />
-                  <circle cx="18" cy="18" r="14" fill="none"
-                    stroke="var(--success)"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    strokeDasharray={`${2 * Math.PI * 14}`}
-                    strokeDashoffset={`${2 * Math.PI * 14 * (1 - completionRate / 100)}`}
-                    style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1)' }}
-                  />
-                </svg>
-                <span style={{
-                  position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-primary)'
-                }}>{completionRate}%</span>
-              </div>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                <strong style={{ color: 'var(--text-primary)', fontSize: '0.95rem' }}>{totalCompletedDisplayTasks}</strong> / {totalDisplayTasks} done
+              <svg width="28" height="28" viewBox="0 0 28 28" style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}>
+                <circle cx="14" cy="14" r="10" fill="none" stroke="var(--bg-tertiary)" strokeWidth="3" />
+                <circle cx="14" cy="14" r="10" fill="none" stroke="var(--success)" strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 10}`}
+                  strokeDashoffset={`${2 * Math.PI * 10 * (1 - pct / 100)}`}
+                  style={{ transition: 'stroke-dashoffset 0.8s cubic-bezier(0.4,0,0.2,1)' }}
+                />
+              </svg>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <strong style={{ color: 'var(--text-primary)' }}>{totalDone}</strong>/{totalAll} done · {pct}%
               </span>
             </div>
           )}
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
+      {/* Add custom task */}
+      {selectedWeek === currentStartStr && (
+        <div className="db-panel" style={{ marginBottom: '1.5rem', minHeight: 'unset' }}>
+          <form onSubmit={handleAddCustomTask} style={{ display: 'flex', gap: '0.75rem', margin: 0 }}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Add a one-off custom task..."
+              value={customTaskName}
+              onChange={e => setCustomTaskName(e.target.value)}
+              style={{ flex: 1, padding: '0.7rem 1rem', fontSize: '0.95rem', borderRadius: 10 }}
+            />
+            <button type="submit"
+              style={{
+                padding: '0 1.25rem', borderRadius: 10, border: 'none',
+                background: 'var(--text-primary)', color: 'var(--bg-primary)',
+                fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '0.9rem',
+                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.45rem',
+                whiteSpace: 'nowrap', transition: 'opacity 0.15s'
+              }}
+              onMouseEnter={e => e.currentTarget.style.opacity = '0.85'}
+              onMouseLeave={e => e.currentTarget.style.opacity = '1'}
+            >
+              <Plus size={16} /> Add Task
+            </button>
+          </form>
+        </div>
+      )}
 
-        {/* Add custom task */}
-        {selectedWeek === currentStartStr && (
-          <div className="card shadow-premium" style={{ padding: '1.25rem 1.5rem', borderRadius: 16 }}>
-            <form onSubmit={handleAddCustomTask} style={{ display: 'flex', gap: '1rem', margin: 0 }}>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="Add a custom one-off task..."
-                value={customTaskName}
-                onChange={(e) => setCustomTaskName(e.target.value)}
-                style={{ flex: 1, padding: '0.85rem 1.25rem', fontSize: '0.95rem', borderRadius: 10 }}
-              />
-              <button type="submit" className="btn btn-primary" style={{ padding: '0 1.5rem', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.6rem', borderRadius: 10 }}>
-                <Plus size={18} /> Add Task
-              </button>
-            </form>
-          </div>
-        )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
-        {/* Backlog Section */}
+        {/* Backlog section */}
         {selectedWeek === currentStartStr && backlogTasks.length > 0 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--danger)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                <AlertCircle size={18} />
-                Backlog · {backlogTasks.length}
-              </h3>
-              <button 
+          <div className="db-panel" style={{ minHeight: 'unset' }}>
+            <div className="db-panel-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--danger)' }} />
+                <span className="db-panel-title">Backlog · {backlogTasks.length}</span>
+              </div>
+              <button
                 onClick={() => setShowBacklog(!showBacklog)}
                 style={{
-                  display: 'flex', alignItems: 'center', gap: '0.5rem',
-                  background: 'transparent', border: 'none', color: 'var(--text-secondary)',
-                  cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, fontFamily: "'Inter', sans-serif",
-                  padding: '0.4rem 0.8rem', borderRadius: 6, transition: 'all 0.2s'
+                  display: 'flex', alignItems: 'center', gap: '0.4rem',
+                  background: 'transparent', border: 'none',
+                  color: 'var(--text-secondary)', cursor: 'pointer',
+                  fontSize: '0.78rem', fontWeight: 700, fontFamily: "'Inter', sans-serif",
+                  padding: '0.3rem 0.6rem', borderRadius: 6, transition: 'all 0.15s'
                 }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-tertiary)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
+                onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-primary)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
                 onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
               >
-                {showBacklog ? <><EyeOff size={16} /> Hide</> : <><Eye size={16} /> Show</>}
+                {showBacklog ? <><EyeOff size={13} /> Hide</> : <><Eye size={13} /> Show</>}
               </button>
             </div>
-            
+
             {showBacklog && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {backlogTasks.map(task => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
+                  <TaskCard key={task.id} task={task} isBacklog
                     onToggleCheckpoint={toggleTaskCheckpoint}
                     onNotesBlur={handleNotesBlur}
                     onDelete={handleDeleteTask}
-                    isBacklog={true}
                   />
                 ))}
               </div>
@@ -265,71 +213,74 @@ export default function WeeklyTasks() {
           </div>
         )}
 
-        {/* Pending Tasks */}
-        <div>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            <Circle size={18} />
-            Pending · {pendingTasks.length}
-          </h3>
+        {/* Pending tasks */}
+        <div className="db-panel" style={{ minHeight: 'unset' }}>
+          <div className="db-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--warning)' }} />
+              <span className="db-panel-title">Pending · {pendingTasks.length}</span>
+            </div>
+          </div>
 
           {pendingTasks.length === 0 ? (
-            <div className="card shadow-premium" style={{ textAlign: 'center', padding: '4rem 2rem', border: '1px dashed var(--bg-tertiary)', borderRadius: 16 }}>
-              <Sparkles size={40} style={{ margin: '0 auto 1rem', color: 'var(--success)', opacity: 0.8 }} />
-              <p style={{ color: 'var(--text-primary)', fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.25rem' }}>All caught up for this week!</p>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>Enjoy your free time or get ahead on next week's material.</p>
+            <div style={{ padding: '3rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', border: '2px dashed var(--bg-tertiary)', borderRadius: 12 }}>
+              <Sparkles size={36} style={{ color: 'var(--success)', opacity: 0.7 }} />
+              <p style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text-primary)' }}>All caught up!</p>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>No pending tasks this week.</p>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {pendingTasks.map(task => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
+                <TaskCard key={task.id} task={task} isBacklog={false}
                   onToggleCheckpoint={toggleTaskCheckpoint}
                   onNotesBlur={handleNotesBlur}
                   onDelete={handleDeleteTask}
-                  isBacklog={false}
                 />
               ))}
             </div>
           )}
         </div>
 
-        {/* Completed Tasks */}
+        {/* Completed tasks */}
         {completedTasks.length > 0 && (
-          <div>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              <CheckCircle2 size={18} style={{ color: 'var(--success)' }} />
-              Completed · {completedTasks.length}
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem' }}>
+          <div className="db-panel" style={{ minHeight: 'unset' }}>
+            <div className="db-panel-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--success)' }} />
+                <span className="db-panel-title">Completed · {completedTasks.length}</span>
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.6rem' }}>
               {completedTasks.map(task => (
-                <div
-                  key={task.id}
-                  className="card hover-lift"
-                  style={{ opacity: 0.6, display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem 1.25rem', cursor: 'pointer', transition: 'all 0.2s', borderRadius: 12 }}
+                <div key={task.id}
                   onClick={() => toggleTaskCompletion(task.id, task.completed)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '0.75rem',
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: 10, background: 'var(--bg-primary)',
+                    border: '1px solid var(--bg-tertiary)',
+                    opacity: 0.6, cursor: 'pointer',
+                    transition: 'opacity 0.2s',
+                  }}
                   onMouseEnter={e => e.currentTarget.style.opacity = '1'}
                   onMouseLeave={e => e.currentTarget.style.opacity = '0.6'}
                 >
-                  <CheckCircle2 size={24} style={{ color: 'var(--success)', flexShrink: 0 }} />
+                  <CheckCircle2 size={20} style={{ color: 'var(--success)', flexShrink: 0 }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ textDecoration: 'line-through', color: 'var(--text-secondary)', fontSize: '1rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <p style={{ textDecoration: 'line-through', color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {task.displayCourseName}
                     </p>
                     {task.notes && (
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {task.notes}
-                      </p>
+                      <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '0.15rem' }}>{task.notes}</p>
                     )}
                   </div>
-                  <button 
-                    onClick={(e) => { e.stopPropagation(); handleDeleteTask(task.id); }}
-                    style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', padding: '0.25rem', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  <button onClick={e => { e.stopPropagation(); handleDeleteTask(task.id); }}
+                    style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', padding: '0.2rem', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', flexShrink: 0, transition: 'color 0.15s' }}
                     onMouseEnter={e => e.currentTarget.style.color = 'var(--danger)'}
                     onMouseLeave={e => e.currentTarget.style.color = 'var(--text-secondary)'}
-                    title="Delete Task"
+                    title="Delete"
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={14} />
                   </button>
                 </div>
               ))}
@@ -341,157 +292,102 @@ export default function WeeklyTasks() {
   );
 }
 
-// ─── TaskCard sub-component ──────────────────────────────────────────────────
+// ── TaskCard ─────────────────────────────────────────────────────────────────
 
 function TaskCard({ task, onToggleCheckpoint, onNotesBlur, onDelete, isBacklog }) {
   const [localNotes, setLocalNotes] = useState(task.notes || '');
+  useEffect(() => { setLocalNotes(task.notes || ''); }, [task.notes]);
 
-  // Keep local notes updated if task changes in context
-  useEffect(() => {
-    setLocalNotes(task.notes || '');
-  }, [task.notes]);
-
-  const bothDone = task.topicStudied && task.writtenToNotebook;
+  const done = task.topicStudied && task.writtenToNotebook;
 
   return (
-    <div
-      className="card hover-lift"
-      style={{
-        padding: '1.5rem',
-        borderLeft: `4px solid ${task.courseColor}`,
-        borderRadius: 16,
-        transition: 'all 0.25s ease',
-        background: bothDone ? 'color-mix(in srgb, var(--bg-secondary) 95%, var(--success) 5%)' : 'var(--bg-secondary)',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.04)'
-      }}
-    >
-      {/* Top row: course name */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '1.25rem' }}>
-        <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: task.courseColor, flexShrink: 0, boxShadow: `0 0 8px ${task.courseColor}80` }} />
-        <h4 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, flex: 1, letterSpacing: '-0.01em' }}>{task.displayCourseName}</h4>
-        
+    <div style={{
+      padding: '1.1rem 1.25rem',
+      borderRadius: 12,
+      background: done ? 'color-mix(in srgb, var(--bg-primary) 92%, var(--success) 8%)' : 'var(--bg-primary)',
+      border: `1px solid ${done ? 'color-mix(in srgb, var(--success) 20%, var(--bg-tertiary))' : 'var(--bg-tertiary)'}`,
+      borderLeft: `4px solid ${task.courseColor}`,
+      transition: 'all 0.25s ease',
+    }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.85rem' }}>
+        <div style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: task.courseColor, flexShrink: 0, boxShadow: `0 0 6px ${task.courseColor}80` }} />
+        <h4 style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1rem', fontWeight: 700, margin: 0, flex: 1, letterSpacing: '-0.01em', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {task.displayCourseName}
+        </h4>
+
         {isBacklog && (
-          <span style={{
-            fontSize: '0.75rem', fontWeight: 800, color: 'var(--danger)',
-            background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)',
-            padding: '0.2rem 0.65rem', borderRadius: 999, letterSpacing: '0.05em'
-          }}>
+          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--danger)', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', padding: '0.15rem 0.55rem', borderRadius: 999, letterSpacing: '0.05em', flexShrink: 0 }}>
             BACKLOG
           </span>
         )}
-
-        {bothDone && (
-          <span style={{
-            fontSize: '0.75rem', fontWeight: 800, color: 'var(--success)',
-            background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)',
-            padding: '0.2rem 0.65rem', borderRadius: 999, letterSpacing: '0.05em'
-          }}>
+        {done && (
+          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--success)', background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)', padding: '0.15rem 0.55rem', borderRadius: 999, letterSpacing: '0.05em', flexShrink: 0 }}>
             COMPLETE
           </span>
         )}
 
-        <button 
-          onClick={() => onDelete(task.id)}
-          style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', padding: '0.25rem', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', marginLeft: '0.5rem' }}
-          onMouseEnter={e => { e.currentTarget.style.color = 'var(--danger)'; e.currentTarget.style.background = 'color-mix(in srgb, var(--danger) 10%, transparent)'; }}
-          onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.background = 'transparent'; }}
-          title="Delete Task"
+        <button onClick={() => onDelete(task.id)} title="Delete task"
+          style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', padding: '0.2rem', cursor: 'pointer', borderRadius: 4, display: 'flex', alignItems: 'center', flexShrink: 0, transition: 'color 0.15s' }}
+          onMouseEnter={e => e.currentTarget.style.color = 'var(--danger)'}
+          onMouseLeave={e => e.currentTarget.style.color = 'var(--text-secondary)'}
         >
-          <Trash2 size={18} />
+          <Trash2 size={15} />
         </button>
       </div>
 
-      {/* Checkpoint buttons */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
-        <CheckpointPill
-          label="Topic Studied"
-          icon={<BookOpen size={16} />}
+      {/* Checkpoints */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.6rem', marginBottom: '0.85rem' }}>
+        <CheckpointPill label="Topic Studied" icon={<BookOpen size={15} />}
           checked={task.topicStudied || false}
           onClick={() => onToggleCheckpoint(task.id, 'topicStudied', task.topicStudied || false)}
         />
-        <CheckpointPill
-          label="Written to Notebook"
-          icon={<PenLine size={16} />}
+        <CheckpointPill label="Written to Notebook" icon={<PenLine size={15} />}
           checked={task.writtenToNotebook || false}
           onClick={() => onToggleCheckpoint(task.id, 'writtenToNotebook', task.writtenToNotebook || false)}
         />
       </div>
 
-      {/* Notes textarea */}
+      {/* Notes */}
       <textarea
         className="form-input"
         placeholder="Add notes, topics, or assignments..."
         rows={2}
         value={localNotes}
-        onChange={(e) => setLocalNotes(e.target.value)}
+        onChange={e => setLocalNotes(e.target.value)}
         onBlur={() => onNotesBlur(task.id, localNotes)}
-        style={{
-          resize: 'none',
-          fontSize: '0.9rem',
-          padding: '0.75rem 1rem',
-          background: 'var(--bg-primary)',
-          borderRadius: 10,
-          marginBottom: 0,
-          border: '1px solid var(--bg-tertiary)'
-        }}
+        style={{ resize: 'none', fontSize: '0.88rem', padding: '0.65rem 0.9rem', background: 'var(--bg-secondary)', borderRadius: 8, marginBottom: 0, border: '1px solid var(--bg-tertiary)', width: '100%' }}
       />
     </div>
   );
 }
 
 function CheckpointPill({ label, icon, checked, onClick }) {
+  const [hovered, setHovered] = useState(false);
   return (
-    <button
-      onClick={onClick}
+    <button onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '0.75rem',
-        padding: '0.75rem 1.25rem',
-        borderRadius: 12,
-        border: checked
-          ? '1.5px solid rgba(34,197,94,0.4)'
-          : '1.5px solid var(--bg-tertiary)',
-        background: checked
-          ? 'rgba(34,197,94,0.08)'
-          : 'var(--bg-primary)',
-        color: checked ? 'var(--success)' : 'var(--text-secondary)',
-        cursor: 'pointer',
-        fontFamily: "'Inter', sans-serif",
-        fontSize: '0.9rem',
-        fontWeight: 600,
-        transition: 'all 0.2s ease',
-        width: '100%',
-        textAlign: 'left',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-      onMouseEnter={e => {
-        if (!checked) {
-          e.currentTarget.style.borderColor = 'rgba(34,197,94,0.4)';
-          e.currentTarget.style.background = 'rgba(34,197,94,0.05)';
-          e.currentTarget.style.color = 'var(--text-primary)';
-        }
-      }}
-      onMouseLeave={e => {
-        if (!checked) {
-          e.currentTarget.style.borderColor = 'var(--bg-tertiary)';
-          e.currentTarget.style.background = 'var(--bg-primary)';
-          e.currentTarget.style.color = 'var(--text-secondary)';
-        }
+        display: 'flex', alignItems: 'center', gap: '0.6rem',
+        padding: '0.6rem 0.9rem', borderRadius: 10, width: '100%', textAlign: 'left',
+        border: checked ? '1px solid rgba(34,197,94,0.35)' : hovered ? '1px solid rgba(34,197,94,0.25)' : '1px solid var(--bg-tertiary)',
+        background: checked ? 'rgba(34,197,94,0.08)' : hovered ? 'rgba(34,197,94,0.04)' : 'var(--bg-secondary)',
+        color: checked ? 'var(--success)' : hovered ? 'var(--text-primary)' : 'var(--text-secondary)',
+        cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.85rem', fontWeight: 600,
+        transition: 'all 0.18s ease',
       }}
     >
-      {/* Checkbox indicator */}
       <span style={{
-        width: 20, height: 20, borderRadius: 6, flexShrink: 0,
+        width: 18, height: 18, borderRadius: 5, flexShrink: 0,
         border: checked ? 'none' : '2px solid var(--bg-tertiary)',
         background: checked ? 'var(--success)' : 'transparent',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        transition: 'all 0.2s ease',
+        transition: 'all 0.18s',
       }}>
         {checked && (
-          <svg width="12" height="10" viewBox="0 0 12 10" fill="none">
-            <path d="M1.5 5L4.5 8L10.5 1.5" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+            <path d="M1 4L3.5 6.5L9 1" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         )}
       </span>

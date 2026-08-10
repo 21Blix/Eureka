@@ -1,21 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
-import { Plus, Trash2, Clock, Calendar as CalendarIcon, BookOpen } from 'lucide-react';
+import { Plus, Trash2, Clock, Calendar as CalendarIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+// Assign a subtle dot color to each day
+const DAY_COLORS = {
+  Monday:    'var(--accent-primary)',
+  Tuesday:   '#818cf8',
+  Wednesday: '#f59e0b',
+  Thursday:  '#22c55e',
+  Friday:    '#06b6d4',
+  Saturday:  '#f472b6',
+  Sunday:    '#a78bfa',
+};
+
 export default function Timetable() {
   const { courses, timetable, loading, addTimetableItem, deleteTimetableItem } = useData();
-  
+
   const [newSchedule, setNewSchedule] = useState({
-    courseId: '',
-    day: 'Monday',
-    startTime: '09:00',
-    endTime: '10:00'
+    courseId: '', day: 'Monday', startTime: '09:00', endTime: '10:00'
   });
 
-  // Set default courseId once courses load
   useEffect(() => {
     if (courses.length > 0 && !newSchedule.courseId) {
       setNewSchedule(prev => ({ ...prev, courseId: courses[0].id }));
@@ -24,11 +31,7 @@ export default function Timetable() {
 
   async function handleAddSchedule(e) {
     e.preventDefault();
-    if (!newSchedule.courseId) {
-      alert("Please select a course first.");
-      return;
-    }
-
+    if (!newSchedule.courseId) { alert('Please select a course first.'); return; }
     try {
       await addTimetableItem({
         courseId: newSchedule.courseId,
@@ -36,165 +39,199 @@ export default function Timetable() {
         startTime: newSchedule.startTime,
         endTime: newSchedule.endTime
       });
-    } catch (error) {
-      console.error("Error adding schedule: ", error);
-    }
+    } catch (err) { console.error(err); }
   }
 
   async function handleDeleteSchedule(id) {
-    try {
-      await deleteTimetableItem(id);
-    } catch (error) {
-      console.error("Error deleting schedule: ", error);
-    }
+    try { await deleteTimetableItem(id); }
+    catch (err) { console.error(err); }
   }
 
-  // Map and join schedules in memory
   const processedSchedules = timetable.map(slot => {
-    const courseInfo = courses.find(c => c.id === slot.courseId);
-    return {
-      ...slot,
-      courseName: courseInfo ? courseInfo.name : slot.name || 'Unknown Course',
-      color: courseInfo ? courseInfo.color : slot.color || '#808080'
-    };
+    const c = courses.find(c => c.id === slot.courseId);
+    return { ...slot, courseName: c?.name ?? (slot.name || 'Unknown'), color: c?.color ?? (slot.color || '#808080') };
   });
 
-  const groupedSchedules = DAYS_OF_WEEK.reduce((acc, day) => {
-    acc[day] = processedSchedules.filter(c => c.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const grouped = DAYS_OF_WEEK.reduce((acc, day) => {
+    acc[day] = processedSchedules.filter(s => s.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
     return acc;
   }, {});
 
+  const activeDays = DAYS_OF_WEEK.filter(d => grouped[d].length > 0);
+
   return (
-    <div className="animate-fade-in">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-3xl mb-1">Timetable Manager</h1>
-          <p className="text-muted">Manage your classes and schedule</p>
-        </div>
+    <div className="animate-fade-in" style={{ maxWidth: 1100, margin: '0 auto' }}>
+
+      {/* Page header */}
+      <div style={{ marginBottom: '2rem' }}>
+        <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', fontWeight: 800, letterSpacing: '-0.03em', marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
+          Timetable
+        </h1>
+        <p style={{ color: 'var(--text-secondary)', fontWeight: 500, fontSize: '1rem' }}>Manage your weekly class schedule</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1">
-          <div className="card sticky top-6">
-            <h3 className="text-xl mb-4 flex items-center gap-2"><Plus size={20} className="text-accent-primary"/> Add Schedule</h3>
-            
-            {courses.length === 0 && !loading ? (
-              <div className="bg-warning/10 text-warning p-4 rounded-xl border border-warning/20 mb-4 flex flex-col gap-2">
-                <p className="text-sm font-medium">You need to create a course first!</p>
-                <Link to="/courses" className="btn bg-warning text-white hover:bg-warning/90 text-sm py-1.5 w-full text-center no-underline">
-                  Go to Courses
-                </Link>
-              </div>
-            ) : (
-              <form onSubmit={handleAddSchedule} className="flex flex-col gap-4">
-                <div className="form-group mb-0">
-                  <label className="form-label">Select Course</label>
-                  <select 
-                    className="form-select"
-                    value={newSchedule.courseId}
-                    onChange={(e) => setNewSchedule({...newSchedule, courseId: e.target.value})}
-                    required
-                  >
-                    {courses.length > 0 ? (
-                      courses.map(course => (
-                        <option key={course.id} value={course.id}>{course.name}</option>
-                      ))
-                    ) : (
-                      <option value="" disabled>Loading courses...</option>
-                    )}
-                  </select>
-                </div>
-                
-                <div className="form-group mb-0">
-                  <label className="form-label">Day of Week</label>
-                  <select 
-                    className="form-select"
-                    value={newSchedule.day}
-                    onChange={(e) => setNewSchedule({...newSchedule, day: e.target.value})}
-                  >
-                    {DAYS_OF_WEEK.map(day => <option key={day} value={day}>{day}</option>)}
-                  </select>
-                </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '1.5rem', alignItems: 'start' }}>
 
-                <div className="flex gap-4">
-                  <div className="form-group mb-0 flex-1">
-                    <label className="form-label">Start Time</label>
-                    <input 
-                      type="time" 
-                      className="form-input" 
-                      value={newSchedule.startTime}
-                      onChange={(e) => setNewSchedule({...newSchedule, startTime: e.target.value})}
-                      required
-                    />
-                  </div>
-                  <div className="form-group mb-0 flex-1">
-                    <label className="form-label">End Time</label>
-                    <input 
-                      type="time" 
-                      className="form-input" 
-                      value={newSchedule.endTime}
-                      onChange={(e) => setNewSchedule({...newSchedule, endTime: e.target.value})}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <button type="submit" className="btn btn-primary mt-2" disabled={courses.length === 0}>
-                  Save Schedule
-                </button>
-              </form>
-            )}
+        {/* ── Add Schedule Panel ── */}
+        <div className="db-panel" style={{ position: 'sticky', top: '1.5rem' }}>
+          <div className="db-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
+              <span className="db-panel-title">Add Class</span>
+            </div>
           </div>
+
+          {courses.length === 0 && !loading ? (
+            <div style={{ padding: '1.25rem', borderRadius: 12, background: 'color-mix(in srgb, var(--warning) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--warning) 25%, transparent)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--warning)' }}>You need to create a course first.</p>
+              <Link to="/courses" style={{ padding: '0.55rem 1rem', borderRadius: 8, background: 'var(--warning)', color: '#fff', fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '0.85rem', textDecoration: 'none', textAlign: 'center' }}>
+                Go to Courses
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleAddSchedule} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <Field label="Course">
+                <select
+                  className="form-select"
+                  value={newSchedule.courseId}
+                  onChange={e => setNewSchedule({ ...newSchedule, courseId: e.target.value })}
+                  required
+                  style={{ padding: '0.75rem 1rem', borderRadius: 10, fontSize: '0.92rem' }}
+                >
+                  {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </Field>
+
+              <Field label="Day">
+                <select
+                  className="form-select"
+                  value={newSchedule.day}
+                  onChange={e => setNewSchedule({ ...newSchedule, day: e.target.value })}
+                  style={{ padding: '0.75rem 1rem', borderRadius: 10, fontSize: '0.92rem' }}
+                >
+                  {DAYS_OF_WEEK.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </Field>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <Field label="Start">
+                  <input type="time" className="form-input" value={newSchedule.startTime}
+                    onChange={e => setNewSchedule({ ...newSchedule, startTime: e.target.value })}
+                    required style={{ padding: '0.75rem 0.8rem', borderRadius: 10, fontSize: '0.92rem' }} />
+                </Field>
+                <Field label="End">
+                  <input type="time" className="form-input" value={newSchedule.endTime}
+                    onChange={e => setNewSchedule({ ...newSchedule, endTime: e.target.value })}
+                    required style={{ padding: '0.75rem 0.8rem', borderRadius: 10, fontSize: '0.92rem' }} />
+                </Field>
+              </div>
+
+              <button type="submit" disabled={courses.length === 0}
+                style={{
+                  padding: '0.8rem', borderRadius: 10, border: 'none',
+                  background: 'var(--text-primary)', color: 'var(--bg-primary)',
+                  fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '0.9rem',
+                  cursor: courses.length === 0 ? 'not-allowed' : 'pointer',
+                  opacity: courses.length === 0 ? 0.5 : 1,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                  transition: 'opacity 0.15s'
+                }}
+                onMouseEnter={e => { if (courses.length > 0) e.currentTarget.style.opacity = '0.85'; }}
+                onMouseLeave={e => { if (courses.length > 0) e.currentTarget.style.opacity = '1'; }}
+              >
+                <Plus size={17} /> Save Schedule
+              </button>
+            </form>
+          )}
         </div>
 
-        <div className="lg:col-span-2">
+        {/* ── Schedule Grid ── */}
+        <div className="db-panel" style={{ minHeight: 340 }}>
+          <div className="db-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#818cf8' }} />
+              <span className="db-panel-title">Weekly Schedule</span>
+            </div>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              {processedSchedules.length} {processedSchedules.length === 1 ? 'class' : 'classes'}
+            </span>
+          </div>
+
           {loading ? (
-            <div className="flex justify-center p-8 text-muted">Loading schedule...</div>
+            <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading schedule...</div>
+          ) : processedSchedules.length === 0 ? (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem', gap: '0.75rem', color: 'var(--text-secondary)' }}>
+              <CalendarIcon size={40} style={{ opacity: 0.2 }} />
+              <p style={{ fontWeight: 600 }}>No classes scheduled yet</p>
+              <p style={{ fontSize: '0.85rem' }}>Add a class using the panel on the left.</p>
+            </div>
           ) : (
-            <div className="flex flex-col gap-6">
-              {DAYS_OF_WEEK.map(day => {
-                const daySchedules = groupedSchedules[day];
-                if (daySchedules.length === 0) return null;
-                
-                return (
-                  <div key={day} className="card animate-fade-in">
-                    <h3 className="text-lg mb-4 pb-2 border-b border-bg-tertiary flex items-center gap-2">
-                      <CalendarIcon size={18} className="text-accent-secondary"/> {day}
-                    </h3>
-                    <div className="list-container">
-                      {daySchedules.map(schedule => (
-                        <div key={schedule.id} className="list-item border-l-4 shadow-sm" style={{ borderLeftColor: schedule.color }}>
-                          <div className="flex-1">
-                            <h4 className="text-lg mb-1">{schedule.courseName}</h4>
-                            <div className="flex items-center gap-2 text-sm text-muted">
-                              <Clock size={14} /> 
-                              {schedule.startTime} - {schedule.endTime}
-                            </div>
-                          </div>
-                          <button 
-                            className="btn-icon text-danger hover:bg-danger/10 hover:text-danger"
-                            onClick={() => handleDeleteSchedule(schedule.id)}
-                            title="Remove schedule"
-                          >
-                            <Trash2 size={18} />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              {activeDays.map(day => (
+                <div key={day}>
+                  {/* Day label */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
+                    <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: DAY_COLORS[day], flexShrink: 0 }} />
+                    <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: '0.8rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-secondary)' }}>{day}</span>
+                    <div style={{ flex: 1, height: 1, background: 'var(--bg-tertiary)' }} />
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{grouped[day].length} class{grouped[day].length !== 1 ? 'es' : ''}</span>
                   </div>
-                );
-              })}
-              
-              {processedSchedules.length === 0 && (
-                <div className="card text-center py-12 text-muted">
-                  <CalendarIcon size={48} className="mx-auto mb-4 opacity-20" />
-                  <p>Your timetable is empty. Add a schedule to get started.</p>
+
+                  {/* Class rows */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {grouped[day].map(schedule => (
+                      <div key={schedule.id} style={{
+                        display: 'flex', alignItems: 'center', gap: '0.85rem',
+                        padding: '0.75rem 1rem',
+                        borderRadius: 10,
+                        background: 'var(--bg-primary)',
+                        border: '1px solid var(--bg-tertiary)',
+                        borderLeft: `4px solid ${schedule.color}`,
+                        transition: 'all 0.18s',
+                      }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {schedule.courseName}
+                          </p>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 500 }}>
+                            <Clock size={12} />
+                            {schedule.startTime} — {schedule.endTime}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleDeleteSchedule(schedule.id)}
+                          title="Remove class"
+                          style={{
+                            width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+                            border: '1px solid var(--bg-tertiary)', background: 'transparent',
+                            color: 'var(--text-secondary)', cursor: 'pointer',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            transition: 'all 0.15s',
+                          }}
+                          onMouseEnter={e => { e.currentTarget.style.background = 'color-mix(in srgb, var(--danger) 10%, transparent)'; e.currentTarget.style.color = 'var(--danger)'; e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--danger) 30%, transparent)'; }}
+                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--bg-tertiary)'; }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              )}
+              ))}
             </div>
           )}
         </div>
+
       </div>
+    </div>
+  );
+}
+
+function Field({ label, children }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</label>
+      {children}
     </div>
   );
 }
