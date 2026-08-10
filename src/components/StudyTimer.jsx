@@ -88,7 +88,7 @@ export default function StudyTimer() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   }
 
-  const goalSeconds = goalMinutes * 60;
+  const goalSeconds = goalMinutes > 0 ? goalMinutes * 60 : 0;
   const progress = goalSeconds > 0
     ? Math.min((displaySeconds / goalSeconds) * 100, 100)
     : Math.min((displaySeconds / 3600) * 100, 100);
@@ -102,6 +102,7 @@ export default function StudyTimer() {
       const pct = Math.round((displaySeconds / goalSeconds) * 100);
       return `${status} · ${pct}% of ${goalMinutes}m goal`;
     }
+    if (goalMinutes === -2) return `${status} · Select a goal`;
     return `${status} · continuous`;
   };
 
@@ -110,13 +111,13 @@ export default function StudyTimer() {
 
       {/* Configuration Card: Course & Goal Selectors */}
       <div style={{ width: '100%', maxWidth: 480, marginBottom: '2.5rem' }}>
-        <div className="card shadow-sm" style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="card shadow-premium hover-lift" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', borderRadius: 16 }}>
           
           {/* Course Selector Row */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <BookOpen size={18} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+            <BookOpen size={20} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
             {courses.length === 0 ? (
-              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
                 No courses found — add courses first.
               </span>
             ) : (
@@ -126,10 +127,10 @@ export default function StudyTimer() {
                 disabled={isActive}
                 style={{
                   flex: 1, border: 'none', background: 'transparent',
-                  padding: 0, fontWeight: 600, fontSize: '0.95rem',
+                  padding: 0, fontWeight: 700, fontSize: '1.05rem',
                   color: 'var(--text-primary)',
                   cursor: isActive ? 'not-allowed' : 'pointer',
-                  outline: 'none', fontFamily: "'Inter', sans-serif"
+                  outline: 'none', fontFamily: "'Inter', sans-serif", letterSpacing: '-0.01em'
                 }}
               >
                 {courses.map(c => (
@@ -138,78 +139,78 @@ export default function StudyTimer() {
               </select>
             )}
             {selectedCourse && (
-              <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: selectedCourseColor, flexShrink: 0 }} />
+              <div style={{ width: 14, height: 14, borderRadius: '50%', backgroundColor: selectedCourseColor, flexShrink: 0, boxShadow: `0 0 10px ${selectedCourseColor}60` }} />
             )}
           </div>
 
           {/* Divider */}
           <div style={{ height: '1px', background: 'var(--bg-tertiary)' }} />
 
-          {/* Goal Selector Row */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-            <Clock size={18} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 180 }}>
-              <select
-                value={showCustomInput ? -1 : goalMinutes}
-                onChange={handleGoalSelectChange}
-                disabled={isActive}
-                style={{
-                  flex: 1, border: 'none', background: 'transparent',
-                  padding: 0, fontWeight: 600, fontSize: '0.95rem',
-                  color: 'var(--text-primary)',
-                  cursor: isActive ? 'not-allowed' : 'pointer',
-                  outline: 'none', fontFamily: "'Inter', sans-serif"
-                }}
-              >
-                <option value={0}>No Goal (Continuous)</option>
-                <option value={15}>15 Minutes</option>
-                <option value={30}>30 Minutes</option>
-                <option value={45}>45 Minutes</option>
-                <option value={60}>1 Hour</option>
-                <option value={120}>2 Hours</option>
-                <option value={-1}>Custom Goal...</option>
-              </select>
-              
-              {showCustomInput && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="Mins"
-                    value={customMins}
-                    onChange={handleCustomMinsChange}
-                    disabled={isActive}
-                    style={{
-                      width: 65,
-                      padding: '0.25rem 0.5rem',
-                      border: '1px solid var(--bg-tertiary)',
-                      borderRadius: 6,
-                      fontSize: '0.85rem',
-                      fontWeight: 600,
-                      background: 'var(--bg-primary)',
-                      color: 'var(--text-primary)',
-                      outline: 'none',
-                      fontFamily: "'Inter', sans-serif"
-                    }}
-                  />
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>min</span>
-                </div>
-              )}
+          {/* Goal Selector Row (Hides when timer is active) */}
+          {!isActive && (
+            <div className="animate-fade-in" style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+              <Clock size={20} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 180 }}>
+                <select
+                  value={showCustomInput ? -1 : goalMinutes}
+                  onChange={handleGoalSelectChange}
+                  style={{
+                    flex: 1, border: 'none', background: 'transparent',
+                    padding: 0, fontWeight: 700, fontSize: '1.05rem',
+                    color: goalMinutes === -2 ? 'var(--danger)' : 'var(--text-primary)',
+                    cursor: 'pointer', letterSpacing: '-0.01em',
+                    outline: 'none', fontFamily: "'Inter', sans-serif"
+                  }}
+                >
+                  <option value={-2} disabled>Set a goal...</option>
+                  <option value={0}>No Goal (Continuous)</option>
+                  <option value={15}>15 Minutes</option>
+                  <option value={30}>30 Minutes</option>
+                  <option value={45}>45 Minutes</option>
+                  <option value={60}>1 Hour</option>
+                  <option value={120}>2 Hours</option>
+                  <option value={-1}>Custom Goal...</option>
+                </select>
+                
+                {showCustomInput && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Mins"
+                      value={customMins}
+                      onChange={handleCustomMinsChange}
+                      style={{
+                        width: 70,
+                        padding: '0.4rem 0.6rem',
+                        border: '1px solid var(--bg-tertiary)',
+                        borderRadius: 8,
+                        fontSize: '0.95rem',
+                        fontWeight: 700,
+                        background: 'var(--bg-primary)',
+                        color: 'var(--text-primary)',
+                        outline: 'none',
+                        fontFamily: "'Inter', sans-serif"
+                      }}
+                    />
+                    <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontWeight: 600 }}>min</span>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-
+          )}
         </div>
       </div>
 
       {/* Timer Ring */}
-      <div style={{ position: 'relative', width: 280, height: 280, marginBottom: '2.5rem' }}>
-        <svg width="280" height="280" viewBox="0 0 280 280" style={{ transform: 'rotate(-90deg)' }}>
-          <circle cx="140" cy="140" r={r} fill="none" stroke="var(--bg-tertiary)" strokeWidth="8" />
+      <div className="hover-lift" style={{ position: 'relative', width: 300, height: 300, marginBottom: '3rem' }}>
+        <svg width="300" height="300" viewBox="0 0 300 300" style={{ transform: 'rotate(-90deg)' }}>
+          <circle cx="150" cy="150" r={r} fill="none" stroke="var(--bg-tertiary)" strokeWidth="10" />
           <circle
-            cx="140" cy="140" r={r}
+            cx="150" cy="150" r={r}
             fill="none"
             stroke={isActive ? selectedCourseColor : 'var(--accent-primary)'}
-            strokeWidth="8"
+            strokeWidth="10"
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={circumference - (progress / 100) * circumference}
@@ -219,25 +220,25 @@ export default function StudyTimer() {
 
         <div style={{
           position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center', gap: '0.25rem'
+          alignItems: 'center', justifyContent: 'center', gap: '0.5rem'
         }}>
           {saved ? (
             <>
-              <CheckCircle size={40} style={{ color: 'var(--success)' }} />
-              <span style={{ fontSize: '0.9rem', color: 'var(--success)', fontWeight: 600 }}>Session Saved!</span>
+              <CheckCircle size={48} style={{ color: 'var(--success)' }} />
+              <span style={{ fontSize: '1rem', color: 'var(--success)', fontWeight: 700 }}>Session Saved!</span>
             </>
           ) : (
             <>
               <span style={{
                 fontFamily: "'Outfit', sans-serif",
-                fontSize: '3.5rem', fontWeight: 700,
-                letterSpacing: '-0.05em', color: 'var(--text-primary)',
+                fontSize: '4rem', fontWeight: 700,
+                letterSpacing: '-0.06em', color: 'var(--text-primary)',
                 fontVariantNumeric: 'tabular-nums', lineHeight: 1
               }}>
                 {formatTime(displaySeconds)}
               </span>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                <Clock size={12} />
+              <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'var(--bg-secondary)', padding: '0.2rem 0.75rem', borderRadius: 999, border: '1px solid var(--bg-tertiary)' }}>
+                <Clock size={14} />
                 {getSubtext()}
               </span>
             </>
@@ -246,28 +247,32 @@ export default function StudyTimer() {
       </div>
 
       {/* Controls */}
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1.5rem' }}>
+      <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center', marginBottom: '1.5rem' }}>
         <button
           onClick={handleReset}
-          className="btn btn-secondary"
+          className="btn btn-secondary hover-lift"
           title="Reset"
-          style={{ padding: '0.75rem', borderRadius: '50%', width: 48, height: 48 }}
+          style={{ padding: '0.75rem', borderRadius: '50%', width: 56, height: 56, border: 'none', background: 'var(--bg-secondary)', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
         >
-          <RotateCcw size={18} />
+          <RotateCcw size={22} style={{ color: 'var(--text-secondary)' }} />
         </button>
 
         <button
           onClick={handleToggle}
-          className="btn btn-primary"
+          disabled={goalMinutes === -2}
+          className="btn btn-primary hover-lift"
+          title={goalMinutes === -2 ? "Select a goal first" : isActive ? "Pause" : "Play"}
           style={{
-            width: 72, height: 72, borderRadius: '50%', padding: 0,
-            backgroundColor: isActive ? 'var(--danger)' : 'var(--text-primary)',
-            color: isActive ? 'white' : 'var(--bg-primary)',
-            boxShadow: isActive ? '0 0 0 8px rgba(239,68,68,0.15)' : '0 4px 20px rgba(0,0,0,0.2)',
-            transition: 'all 0.2s ease'
+            width: 80, height: 80, borderRadius: '50%', padding: 0,
+            backgroundColor: goalMinutes === -2 ? 'var(--bg-tertiary)' : isActive ? 'var(--danger)' : 'var(--text-primary)',
+            color: goalMinutes === -2 ? 'var(--text-secondary)' : isActive ? 'white' : 'var(--bg-primary)',
+            boxShadow: goalMinutes === -2 ? 'none' : isActive ? '0 0 0 10px rgba(239,68,68,0.15)' : '0 8px 24px rgba(0,0,0,0.2)',
+            transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+            cursor: goalMinutes === -2 ? 'not-allowed' : 'pointer',
+            border: 'none'
           }}
         >
-          {isActive ? <Pause size={28} /> : <Play size={28} style={{ marginLeft: 3 }} />}
+          {isActive ? <Pause size={32} /> : <Play size={32} style={{ marginLeft: 4 }} />}
         </button>
 
         <button

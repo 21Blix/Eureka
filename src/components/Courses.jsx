@@ -84,7 +84,7 @@ export default function Courses() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Add Course Form */}
         <div className="lg:col-span-1">
-          <div className="card sticky top-6 animate-fade-in">
+          <div className="card shadow-premium sticky top-6 animate-fade-in rounded-2xl p-6">
             <h3 className="text-xl mb-4 flex items-center gap-2"><Plus size={20} className="text-accent-primary"/> Add New Course</h3>
             <form onSubmit={handleAddCourse} className="flex flex-col gap-4">
               <div className="form-group mb-0">
@@ -145,7 +145,7 @@ export default function Courses() {
                 </div>
               ) : (
                 courses.map(course => (
-                  <div key={course.id} className="card flex flex-col gap-3 border-l-4 transition-all" style={{ borderLeftColor: course.color }}>
+                  <div key={course.id} className="card shadow-sm hover-lift flex flex-col gap-3 border-l-4 transition-all rounded-xl p-5" style={{ borderLeftColor: course.color }}>
                     {editingId === course.id ? (
                       <div className="flex flex-col gap-3">
                         <div className="flex gap-3">

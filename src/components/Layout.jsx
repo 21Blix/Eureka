@@ -363,7 +363,7 @@ export default function Layout() {
             <div className="flex items-center gap-2">
               <button
                 onClick={toggleTheme}
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-text-secondary hover:text-text-primary bg-bg-secondary hover:bg-bg-tertiary border border-bg-tertiary transition-all cursor-pointer text-xs font-medium"
+                className="sidebar-btn"
                 title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
               >
                 {theme === 'light' ? (
@@ -373,7 +373,7 @@ export default function Layout() {
                   </>
                 ) : (
                   <>
-                    <Sun size={14} className="text-warning animate-spin-slow" />
+                    <Sun size={14} className="animate-spin-slow" style={{ color: 'var(--warning)' }} />
                     <span>Light</span>
                   </>
                 )}
@@ -381,7 +381,7 @@ export default function Layout() {
 
               <button
                 onClick={handleLogout}
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-text-secondary hover:text-danger bg-bg-secondary hover:bg-danger/5 border border-bg-tertiary hover:border-danger/30 transition-all cursor-pointer text-xs font-medium"
+                className="sidebar-btn-danger"
                 title="Sign Out"
               >
                 <LogOut size={14} />

@@ -293,6 +293,11 @@ export function DataProvider({ children }) {
     });
   };
 
+  const deleteTask = async (taskId) => {
+    await deleteDoc(doc(db, 'tasks', taskId));
+    setTasks(prev => prev.filter(t => t.id !== taskId));
+  };
+
   // ─── STUDY SESSIONS CRUD ─────────────────────────────────────
   const addStudySession = async (sessionFields) => {
     const docData = {
@@ -332,6 +337,7 @@ export function DataProvider({ children }) {
       deleteTimetableItem,
       addCustomTask,
       updateTask,
+      deleteTask,
       addStudySession,
       wipeOldData,
       refreshData: fetchData
