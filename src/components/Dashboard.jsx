@@ -36,11 +36,11 @@ export default function Dashboard() {
       try {
         const r = await fetch('https://zenquotes.io/api/random');
         if (r.ok) { const d = await r.json(); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
-      } catch (_) {}
+      } catch (_) { }
       try {
         const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent('https://zenquotes.io/api/random')}`);
         if (r.ok) { const p = await r.json(); const d = JSON.parse(p.contents); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
-      } catch (_) {}
+      } catch (_) { }
       setQuote(FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)]);
     }
     fetchQuote();
@@ -102,7 +102,7 @@ export default function Dashboard() {
           HERO — full-width dark accent panel
       ═══════════════════════════════════════════════ */}
       <div className="db-hero" style={{
-        background: 'linear-gradient(135deg, var(--text-primary) 0%, color-mix(in srgb, var(--text-primary) 80%, var(--accent-primary)) 100%)',
+        background: 'var(--accent-primary)',
         borderRadius: 20,
         padding: '0',
         marginBottom: '2rem',
