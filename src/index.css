@@ -485,7 +485,7 @@ h1, h2, h3, h4, h5, h6 {
 
 .db-hero-divider {
   width: 1px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-tertiary);
   flex-shrink: 0;
   margin: 1.5rem 0;
 }

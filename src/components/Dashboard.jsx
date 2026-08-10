@@ -102,26 +102,20 @@ export default function Dashboard() {
           HERO — full-width dark accent panel
       ═══════════════════════════════════════════════ */}
       <div className="db-hero" style={{
-        background: 'var(--accent-primary)',
+        background: 'var(--bg-secondary)',
+        border: '1px solid var(--bg-tertiary)',
         borderRadius: 20,
         padding: '0',
         marginBottom: '2rem',
         overflow: 'hidden',
         position: 'relative',
       }}>
-        {/* Decorative radial glow */}
+        {/* Decorative accent glow */}
         <div style={{
           position: 'absolute', top: '-60px', right: '-60px',
           width: 280, height: 280, borderRadius: '50%',
           background: 'var(--accent-primary)',
-          opacity: 0.12, filter: 'blur(60px)',
-          pointerEvents: 'none',
-        }} />
-        <div style={{
-          position: 'absolute', bottom: '-80px', left: '30%',
-          width: 220, height: 220, borderRadius: '50%',
-          background: 'var(--accent-primary)',
-          opacity: 0.07, filter: 'blur(60px)',
+          opacity: 0.06, filter: 'blur(60px)',
           pointerEvents: 'none',
         }} />
 
@@ -129,16 +123,16 @@ export default function Dashboard() {
         <div className="db-hero-body">
           {/* Left — Greeting */}
           <div className="db-hero-greeting">
-            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', marginBottom: '0.4rem' }}>
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
               {dayName} · {dateStr}
             </p>
-            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 800, color: '#fff', lineHeight: 1.1, marginBottom: '0.5rem', letterSpacing: '-0.03em' }}>
+            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1, marginBottom: '0.5rem', letterSpacing: '-0.03em' }}>
               Good {getTimeOfDay()}!
             </h1>
             {quote && (
-              <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.55)', fontStyle: 'italic', maxWidth: 340, lineHeight: 1.6, marginTop: '0.75rem' }}>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontStyle: 'italic', maxWidth: 340, lineHeight: 1.6, marginTop: '0.75rem' }}>
                 "{quote.q}"
-                <span style={{ display: 'block', marginTop: '0.3rem', fontStyle: 'normal', fontWeight: 700, color: 'rgba(255,255,255,0.35)', fontSize: '0.72rem', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                <span style={{ display: 'block', marginTop: '0.3rem', fontStyle: 'normal', fontWeight: 700, color: 'var(--text-secondary)', fontSize: '0.72rem', letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.7 }}>
                   — {quote.a}
                 </span>
               </p>
@@ -150,7 +144,7 @@ export default function Dashboard() {
 
           {/* Right — Next class */}
           <div className="db-hero-next">
-            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', marginBottom: '0.75rem' }}>
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
               Up Next
             </p>
             {nextClass ? (
@@ -164,15 +158,15 @@ export default function Dashboard() {
                   }} className={nextClass.isLive ? 'animate-pulse' : ''} />
                   <span style={{
                     fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em',
-                    color: nextClass.isLive ? '#4ade80' : 'rgba(255,255,255,0.5)',
+                    color: nextClass.isLive ? 'var(--success)' : 'var(--text-secondary)',
                   }}>
                     {nextClass.isLive ? 'Live Now' : nextClass.statusMsg}
                   </span>
                 </div>
-                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.15, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
                   {nextClass.courseName}
                 </h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'rgba(255,255,255,0.45)', fontSize: '0.85rem', fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>
                   <Clock size={14} />
                   {nextClass.startTime} — {nextClass.endTime}
                 </div>
@@ -183,8 +177,8 @@ export default function Dashboard() {
                   <CheckCircle2 size={16} style={{ color: '#4ade80' }} />
                   <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4ade80', textTransform: 'uppercase', letterSpacing: '0.08em' }}>All Clear</span>
                 </div>
-                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.4rem', fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>No classes left today</p>
-                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem', marginTop: '0.3rem' }}>Enjoy your free time.</p>
+                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>No classes left today</p>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '0.3rem' }}>Enjoy your free time.</p>
               </div>
             )}
           </div>
