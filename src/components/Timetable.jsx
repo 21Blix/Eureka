@@ -1,17 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase';
-import { collection, query, where, getDocs, addDoc, deleteDoc, doc } from 'firebase/firestore';
+import { useData } from '../context/DataContext';
 import { Plus, Trash2, Clock, Calendar as CalendarIcon, BookOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export default function Timetable() {
-  const { currentUser } = useAuth();
-  const [schedules, setSchedules] = useState([]);
-  const [availableCourses, setAvailableCourses] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { courses, timetable, loading, addTimetableItem, deleteTimetableItem } = useData();
   
   const [newSchedule, setNewSchedule] = useState({
     courseId: '',
@@ -20,55 +15,12 @@ export default function Timetable() {
     endTime: '10:00'
   });
 
+  // Set default courseId once courses load
   useEffect(() => {
-    fetchData();
-  }, [currentUser]);
-
-  async function fetchData() {
-    setLoading(true);
-    try {
-      // Fetch available courses
-      const coursesQ = query(collection(db, 'courses'), where('userId', '==', currentUser.uid));
-      const coursesSnap = await getDocs(coursesQ);
-      const coursesMap = {};
-      const coursesList = [];
-      coursesSnap.forEach(doc => {
-        const data = doc.data();
-        coursesMap[doc.id] = data;
-        coursesList.push({ id: doc.id, ...data });
-      });
-      coursesList.sort((a, b) => a.name.localeCompare(b.name));
-      setAvailableCourses(coursesList);
-      
-      if (coursesList.length > 0 && !newSchedule.courseId) {
-        setNewSchedule(prev => ({ ...prev, courseId: coursesList[0].id }));
-      }
-
-      // Fetch timetable schedules
-      const q = query(
-        collection(db, 'timetable'), 
-        where('userId', '==', currentUser.uid)
-      );
-      const querySnapshot = await getDocs(q);
-      const schedulesData = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        // Join with course data
-        const courseInfo = coursesMap[data.courseId];
-        schedulesData.push({ 
-          id: doc.id, 
-          ...data,
-          // Fallbacks for old data if any (or if course was deleted)
-          courseName: courseInfo ? courseInfo.name : data.name || 'Unknown Course',
-          color: courseInfo ? courseInfo.color : data.color || '#808080'
-        });
-      });
-      setSchedules(schedulesData);
-    } catch (error) {
-      console.error("Error fetching timetable data: ", error);
+    if (courses.length > 0 && !newSchedule.courseId) {
+      setNewSchedule(prev => ({ ...prev, courseId: courses[0].id }));
     }
-    setLoading(false);
-  }
+  }, [courses, newSchedule.courseId]);
 
   async function handleAddSchedule(e) {
     e.preventDefault();
@@ -78,13 +30,12 @@ export default function Timetable() {
     }
 
     try {
-      await addDoc(collection(db, 'timetable'), {
-        ...newSchedule,
-        userId: currentUser.uid,
-        createdAt: new Date()
+      await addTimetableItem({
+        courseId: newSchedule.courseId,
+        day: newSchedule.day,
+        startTime: newSchedule.startTime,
+        endTime: newSchedule.endTime
       });
-      // Reset times but keep course/day
-      fetchData();
     } catch (error) {
       console.error("Error adding schedule: ", error);
     }
@@ -92,15 +43,24 @@ export default function Timetable() {
 
   async function handleDeleteSchedule(id) {
     try {
-      await deleteDoc(doc(db, 'timetable', id));
-      fetchData();
+      await deleteTimetableItem(id);
     } catch (error) {
       console.error("Error deleting schedule: ", error);
     }
   }
 
+  // Map and join schedules in memory
+  const processedSchedules = timetable.map(slot => {
+    const courseInfo = courses.find(c => c.id === slot.courseId);
+    return {
+      ...slot,
+      courseName: courseInfo ? courseInfo.name : slot.name || 'Unknown Course',
+      color: courseInfo ? courseInfo.color : slot.color || '#808080'
+    };
+  });
+
   const groupedSchedules = DAYS_OF_WEEK.reduce((acc, day) => {
-    acc[day] = schedules.filter(c => c.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    acc[day] = processedSchedules.filter(c => c.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
     return acc;
   }, {});
 
@@ -118,7 +78,7 @@ export default function Timetable() {
           <div className="card sticky top-6">
             <h3 className="text-xl mb-4 flex items-center gap-2"><Plus size={20} className="text-accent-primary"/> Add Schedule</h3>
             
-            {availableCourses.length === 0 && !loading ? (
+            {courses.length === 0 && !loading ? (
               <div className="bg-warning/10 text-warning p-4 rounded-xl border border-warning/20 mb-4 flex flex-col gap-2">
                 <p className="text-sm font-medium">You need to create a course first!</p>
                 <Link to="/courses" className="btn bg-warning text-white hover:bg-warning/90 text-sm py-1.5 w-full text-center no-underline">
@@ -135,8 +95,8 @@ export default function Timetable() {
                     onChange={(e) => setNewSchedule({...newSchedule, courseId: e.target.value})}
                     required
                   >
-                    {availableCourses.length > 0 ? (
-                      availableCourses.map(course => (
+                    {courses.length > 0 ? (
+                      courses.map(course => (
                         <option key={course.id} value={course.id}>{course.name}</option>
                       ))
                     ) : (
@@ -179,7 +139,7 @@ export default function Timetable() {
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary mt-2" disabled={availableCourses.length === 0}>
+                <button type="submit" className="btn btn-primary mt-2" disabled={courses.length === 0}>
                   Save Schedule
                 </button>
               </form>
@@ -197,13 +157,13 @@ export default function Timetable() {
                 if (daySchedules.length === 0) return null;
                 
                 return (
-                  <div key={day} className="card">
+                  <div key={day} className="card animate-fade-in">
                     <h3 className="text-lg mb-4 pb-2 border-b border-bg-tertiary flex items-center gap-2">
                       <CalendarIcon size={18} className="text-accent-secondary"/> {day}
                     </h3>
                     <div className="list-container">
                       {daySchedules.map(schedule => (
-                        <div key={schedule.id} className="list-item border-l-4" style={{ borderLeftColor: schedule.color }}>
+                        <div key={schedule.id} className="list-item border-l-4 shadow-sm" style={{ borderLeftColor: schedule.color }}>
                           <div className="flex-1">
                             <h4 className="text-lg mb-1">{schedule.courseName}</h4>
                             <div className="flex items-center gap-2 text-sm text-muted">
@@ -225,7 +185,7 @@ export default function Timetable() {
                 );
               })}
               
-              {schedules.length === 0 && (
+              {processedSchedules.length === 0 && (
                 <div className="card text-center py-12 text-muted">
                   <CalendarIcon size={48} className="mx-auto mb-4 opacity-20" />
                   <p>Your timetable is empty. Add a schedule to get started.</p>

@@ -1,46 +1,54 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTimer } from '../context/TimerContext';
-import { db } from '../firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { useData } from '../context/DataContext';
 import { Play, Pause, RotateCcw, Save, BookOpen, Clock, CheckCircle } from 'lucide-react';
 
 export default function StudyTimer() {
   const { currentUser } = useAuth();
+  const { courses } = useData();
   const {
-    isActive, displaySeconds, selectedCourse, selectedCourseColor,
-    startTimer, pauseTimer, resetTimer, saveSession, setCourse
+    isActive, displaySeconds, selectedCourse, selectedCourseColor, goalMinutes,
+    startTimer, pauseTimer, resetTimer, saveSession, setCourse, setGoalMinutes
   } = useTimer();
 
-  const [courses, setCourses] = useState([]);
   const [saved, setSaved] = useState(false);
+  const [showCustomInput, setShowCustomInput] = useState(goalMinutes !== 0 && goalMinutes !== 15 && goalMinutes !== 30 && goalMinutes !== 45 && goalMinutes !== 60 && goalMinutes !== 120);
+  const [customMins, setCustomMins] = useState(showCustomInput ? String(goalMinutes) : '');
 
   useEffect(() => {
-    fetchCourses();
-  }, [currentUser]);
-
-  async function fetchCourses() {
-    try {
-      const q = query(collection(db, 'courses'), where('userId', '==', currentUser.uid));
-      const snap = await getDocs(q);
-      const loaded = [];
-      snap.forEach(doc => loaded.push({ id: doc.id, ...doc.data() }));
-      loaded.sort((a, b) => a.name.localeCompare(b.name));
-      setCourses(loaded);
-      // Only set default course if none is currently selected
-      if (!selectedCourse && loaded.length > 0) {
-        setCourse(loaded[0].name, loaded[0].color || '#EF0107');
-      }
-    } catch (error) {
-      console.error('Error fetching courses:', error);
+    // Only set default course if none is currently selected and courses are loaded
+    if (!selectedCourse && courses.length > 0) {
+      setCourse(courses[0].name, courses[0].color || '#EF0107');
     }
-  }
+  }, [courses, selectedCourse, setCourse]);
 
   function handleCourseChange(e) {
     const name = e.target.value;
     const course = courses.find(c => c.name === name);
     setCourse(name, course?.color || '#EF0107');
   }
+
+  const handleGoalSelectChange = (e) => {
+    const val = parseInt(e.target.value);
+    if (val === -1) {
+      setShowCustomInput(true);
+      setGoalMinutes(0);
+      setCustomMins('');
+    } else {
+      setShowCustomInput(false);
+      setGoalMinutes(val);
+    }
+  };
+
+  const handleCustomMinsChange = (e) => {
+    const val = e.target.value;
+    // Strip non-numbers
+    const numeric = val.replace(/[^0-9]/g, '');
+    setCustomMins(numeric);
+    const parsed = parseInt(numeric);
+    setGoalMinutes(parsed > 0 ? parsed : 0);
+  };
 
   function handleToggle() {
     setSaved(false);
@@ -54,6 +62,8 @@ export default function StudyTimer() {
   function handleReset() {
     setSaved(false);
     resetTimer();
+    setShowCustomInput(false);
+    setCustomMins('');
   }
 
   async function handleSave() {
@@ -78,46 +88,120 @@ export default function StudyTimer() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   }
 
-  const progress = Math.min((displaySeconds / 3600) * 100, 100);
+  const goalSeconds = goalMinutes * 60;
+  const progress = goalSeconds > 0
+    ? Math.min((displaySeconds / goalSeconds) * 100, 100)
+    : Math.min((displaySeconds / 3600) * 100, 100);
+
   const r = 110;
   const circumference = 2 * Math.PI * r;
+
+  const getSubtext = () => {
+    const status = isActive ? 'Focusing' : displaySeconds > 0 ? 'Paused' : 'Ready to focus';
+    if (goalMinutes > 0) {
+      const pct = Math.round((displaySeconds / goalSeconds) * 100);
+      return `${status} · ${pct}% of ${goalMinutes}m goal`;
+    }
+    return `${status} · continuous`;
+  };
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh', padding: '2rem' }}>
 
-      {/* Course selector */}
-      <div style={{ width: '100%', maxWidth: 480, marginBottom: '2rem' }}>
-        <div className="card" style={{ padding: '1rem 1.5rem', display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <BookOpen size={20} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-          {courses.length === 0 ? (
-            <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              No courses found — add courses first.
-            </span>
-          ) : (
-            <select
-              value={selectedCourse}
-              onChange={handleCourseChange}
-              disabled={isActive}
-              style={{
-                flex: 1, border: 'none', background: 'transparent',
-                padding: 0, fontWeight: 600, fontSize: '1rem',
-                color: 'var(--text-primary)',
-                cursor: isActive ? 'not-allowed' : 'pointer',
-                outline: 'none', fontFamily: "'Inter', sans-serif"
-              }}
-            >
-              {courses.map(c => (
-                <option key={c.id} value={c.name}>{c.name}</option>
-              ))}
-            </select>
-          )}
-          {selectedCourse && (
-            <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: selectedCourseColor, flexShrink: 0 }} />
-          )}
+      {/* Configuration Card: Course & Goal Selectors */}
+      <div style={{ width: '100%', maxWidth: 480, marginBottom: '2.5rem' }}>
+        <div className="card shadow-sm" style={{ padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          
+          {/* Course Selector Row */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <BookOpen size={18} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+            {courses.length === 0 ? (
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                No courses found — add courses first.
+              </span>
+            ) : (
+              <select
+                value={selectedCourse}
+                onChange={handleCourseChange}
+                disabled={isActive}
+                style={{
+                  flex: 1, border: 'none', background: 'transparent',
+                  padding: 0, fontWeight: 600, fontSize: '0.95rem',
+                  color: 'var(--text-primary)',
+                  cursor: isActive ? 'not-allowed' : 'pointer',
+                  outline: 'none', fontFamily: "'Inter', sans-serif"
+                }}
+              >
+                {courses.map(c => (
+                  <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            )}
+            {selectedCourse && (
+              <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: selectedCourseColor, flexShrink: 0 }} />
+            )}
+          </div>
+
+          {/* Divider */}
+          <div style={{ height: '1px', background: 'var(--bg-tertiary)' }} />
+
+          {/* Goal Selector Row */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <Clock size={18} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 180 }}>
+              <select
+                value={showCustomInput ? -1 : goalMinutes}
+                onChange={handleGoalSelectChange}
+                disabled={isActive}
+                style={{
+                  flex: 1, border: 'none', background: 'transparent',
+                  padding: 0, fontWeight: 600, fontSize: '0.95rem',
+                  color: 'var(--text-primary)',
+                  cursor: isActive ? 'not-allowed' : 'pointer',
+                  outline: 'none', fontFamily: "'Inter', sans-serif"
+                }}
+              >
+                <option value={0}>No Goal (Continuous)</option>
+                <option value={15}>15 Minutes</option>
+                <option value={30}>30 Minutes</option>
+                <option value={45}>45 Minutes</option>
+                <option value={60}>1 Hour</option>
+                <option value={120}>2 Hours</option>
+                <option value={-1}>Custom Goal...</option>
+              </select>
+              
+              {showCustomInput && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Mins"
+                    value={customMins}
+                    onChange={handleCustomMinsChange}
+                    disabled={isActive}
+                    style={{
+                      width: 65,
+                      padding: '0.25rem 0.5rem',
+                      border: '1px solid var(--bg-tertiary)',
+                      borderRadius: 6,
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      background: 'var(--bg-primary)',
+                      color: 'var(--text-primary)',
+                      outline: 'none',
+                      fontFamily: "'Inter', sans-serif"
+                    }}
+                  />
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>min</span>
+                </div>
+              )}
+            </div>
+          </div>
+
         </div>
       </div>
 
-      {/* Timer ring */}
+      {/* Timer Ring */}
       <div style={{ position: 'relative', width: 280, height: 280, marginBottom: '2.5rem' }}>
         <svg width="280" height="280" viewBox="0 0 280 280" style={{ transform: 'rotate(-90deg)' }}>
           <circle cx="140" cy="140" r={r} fill="none" stroke="var(--bg-tertiary)" strokeWidth="8" />
@@ -154,7 +238,7 @@ export default function StudyTimer() {
               </span>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                 <Clock size={12} />
-                {isActive ? 'Focusing...' : displaySeconds > 0 ? 'Paused' : 'Ready to focus'}
+                {getSubtext()}
               </span>
             </>
           )}

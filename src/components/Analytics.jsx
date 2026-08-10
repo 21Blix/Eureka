@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { useData } from '../context/DataContext';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip,
   ResponsiveContainer, Cell, CartesianGrid, PieChart, Pie
 } from 'recharts';
 import { startOfWeek, format, parseISO } from 'date-fns';
-import { TrendingUp, Clock, BookOpen, ChevronDown } from 'lucide-react';
+import { TrendingUp, Clock, BookOpen } from 'lucide-react';
 
 const COLORS = ['#EF0107', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1'];
 
@@ -34,81 +32,69 @@ function ChartTooltip({ active, payload, label }) {
 }
 
 export default function Analytics() {
-  const { currentUser } = useAuth();
-  const [loading, setLoading] = useState(true);
+  const { studySessions, loading } = useData();
   const [allWeeks, setAllWeeks] = useState([]);
   const [selectedWeek, setSelectedWeek] = useState('');
   const [trendData, setTrendData] = useState([]);
   const [courseData, setCourseData] = useState([]);
-  const [rawData, setRawData] = useState([]);
   const [totalAllTime, setTotalAllTime] = useState(0);
   const [totalSessions, setTotalSessions] = useState(0);
 
+  // Process sessions whenever studySessions or loading changes
   useEffect(() => {
-    fetchSessions();
-  }, [currentUser]);
+    if (loading) return;
 
+    const sessions = studySessions || [];
+    setTotalSessions(sessions.length);
+
+    const allTimeHours = sessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0) / 3600;
+    setTotalAllTime(allTimeHours);
+
+    // Group by week
+    const weeklyTotals = {};
+    const weeksSet = new Set();
+
+    sessions.forEach(session => {
+      if (!session.date) return;
+      try {
+        const date = parseISO(session.date);
+        const weekStart = startOfWeek(date, { weekStartsOn: 1 });
+        const iso = weekStart.toISOString();
+        weeksSet.add(iso);
+        if (!weeklyTotals[iso]) weeklyTotals[iso] = 0;
+        weeklyTotals[iso] += session.durationSeconds || 0;
+      } catch (e) {
+        console.warn('Could not parse date for session:', session.date);
+      }
+    });
+
+    const sortedWeeksISO = Array.from(weeksSet).sort((a, b) => new Date(a) - new Date(b));
+    const formattedWeeks = sortedWeeksISO.map(iso => ({
+      iso,
+      label: `Week of ${format(parseISO(iso), 'MMM do')}`
+    }));
+    setAllWeeks(formattedWeeks);
+
+    const trend = sortedWeeksISO.map(iso => ({
+      week: format(parseISO(iso), 'MMM do'),
+      hours: Number((weeklyTotals[iso] / 3600).toFixed(2))
+    }));
+    setTrendData(trend);
+
+    // Default to the latest week
+    if (formattedWeeks.length > 0 && !selectedWeek) {
+      setSelectedWeek(formattedWeeks[formattedWeeks.length - 1].iso);
+    }
+  }, [studySessions, loading, selectedWeek]);
+
+  // Recalculate course breakdown for selected week
   useEffect(() => {
-    if (selectedWeek && rawData.length > 0) {
-      calculateCourseData(selectedWeek, rawData);
-    } else if (selectedWeek) {
+    if (selectedWeek && studySessions.length > 0) {
+      calculateCourseData(selectedWeek, studySessions);
+    } else {
       setCourseData([]);
     }
-  }, [selectedWeek, rawData]);
-
-  async function fetchSessions() {
-    setLoading(true);
-    try {
-      const q = query(collection(db, 'study_sessions'), where('userId', '==', currentUser.uid));
-      const snap = await getDocs(q);
-
-      const sessions = [];
-      snap.forEach(doc => sessions.push(doc.data()));
-      setRawData(sessions);
-      setTotalSessions(sessions.length);
-
-      const allTimeHours = sessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0) / 3600;
-      setTotalAllTime(allTimeHours);
-
-      // Group by week
-      const weeklyTotals = {};
-      const weeksSet = new Set();
-
-      sessions.forEach(session => {
-        if (!session.date) return;
-        try {
-          const date = parseISO(session.date);
-          const weekStart = startOfWeek(date, { weekStartsOn: 1 });
-          const iso = weekStart.toISOString();
-          weeksSet.add(iso);
-          if (!weeklyTotals[iso]) weeklyTotals[iso] = 0;
-          weeklyTotals[iso] += session.durationSeconds || 0;
-        } catch (e) {
-          console.warn('Could not parse date for session:', session.date);
-        }
-      });
-
-      const sortedWeeksISO = Array.from(weeksSet).sort((a, b) => new Date(a) - new Date(b));
-      const formattedWeeks = sortedWeeksISO.map(iso => ({
-        iso,
-        label: `Week of ${format(parseISO(iso), 'MMM do')}`
-      }));
-      setAllWeeks(formattedWeeks);
-
-      const trend = sortedWeeksISO.map(iso => ({
-        week: format(parseISO(iso), 'MMM do'),
-        hours: Number((weeklyTotals[iso] / 3600).toFixed(2))
-      }));
-      setTrendData(trend);
-
-      if (formattedWeeks.length > 0) {
-        setSelectedWeek(formattedWeeks[formattedWeeks.length - 1].iso);
-      }
-    } catch (error) {
-      console.error('Error fetching analytics:', error);
-    }
-    setLoading(false);
-  }
+  }, [selectedWeek, studySessions]);
 
   function calculateCourseData(weekISO, sessions) {
     const aggregated = {};

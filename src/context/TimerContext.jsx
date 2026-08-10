@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
-import { db } from '../firebase';
-import { collection, addDoc, Timestamp } from 'firebase/firestore';
+import { useData } from './DataContext';
 
 const TimerContext = createContext(null);
 
@@ -28,6 +27,7 @@ function clearStorage() {
 
 export function TimerProvider({ children }) {
   const saved = loadFromStorage();
+  const { addStudySession } = useData();
 
   // accumulatedSeconds = total seconds before current run segment
   const [accumulatedSeconds, setAccumulatedSeconds] = useState(saved?.accumulatedSeconds ?? 0);
@@ -35,6 +35,7 @@ export function TimerProvider({ children }) {
   const [startTimestamp, setStartTimestamp] = useState(saved?.startTimestamp ?? null);
   const [selectedCourse, setSelectedCourse] = useState(saved?.selectedCourse ?? '');
   const [selectedCourseColor, setSelectedCourseColor] = useState(saved?.selectedCourseColor ?? '#EF0107');
+  const [goalMinutes, setGoalMinutes] = useState(saved?.goalMinutes ?? 0);
   // displaySeconds forces re-render every second
   const [displaySeconds, setDisplaySeconds] = useState(0);
   const tickRef = useRef(null);
@@ -75,12 +76,12 @@ export function TimerProvider({ children }) {
 
   // ── Persist to localStorage whenever relevant state changes ──────────────
   useEffect(() => {
-    if (accumulatedSeconds > 0 || isActive) {
-      saveToStorage({ accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor });
+    if (accumulatedSeconds > 0 || isActive || goalMinutes > 0) {
+      saveToStorage({ accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes });
     } else {
       clearStorage();
     }
-  }, [accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor]);
+  }, [accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes]);
 
   // ── beforeunload warning ──────────────────────────────────────────────────
   useEffect(() => {
@@ -100,6 +101,11 @@ export function TimerProvider({ children }) {
     setStartTimestamp(Date.now());
   }
 
+  // Set goal in minutes
+  function handleSetGoal(mins) {
+    setGoalMinutes(mins);
+  }
+
   function pauseTimer() {
     if (startTimestamp !== null) {
       const elapsed = Math.floor((Date.now() - startTimestamp) / 1000);
@@ -113,6 +119,7 @@ export function TimerProvider({ children }) {
     setStartTimestamp(null);
     setAccumulatedSeconds(0);
     setDisplaySeconds(0);
+    setGoalMinutes(0);
     clearStorage();
   }
 
@@ -125,12 +132,11 @@ export function TimerProvider({ children }) {
       return { ok: false, reason: 'no_course' };
     }
     try {
-      await addDoc(collection(db, 'study_sessions'), {
+      await addStudySession({
         userId,
         courseName: selectedCourse,
         durationSeconds: totalSeconds,
-        date: new Date().toISOString(),
-        createdAt: Timestamp.now()
+        date: new Date().toISOString()
       });
       resetTimer();
       return { ok: true, totalSeconds, courseName: selectedCourse };
@@ -151,12 +157,14 @@ export function TimerProvider({ children }) {
       displaySeconds,
       selectedCourse,
       selectedCourseColor,
+      goalMinutes,
       getElapsed,
       startTimer,
       pauseTimer,
       resetTimer,
       saveSession,
       setCourse,
+      setGoalMinutes: handleSetGoal
     }}>
       {children}
     </TimerContext.Provider>

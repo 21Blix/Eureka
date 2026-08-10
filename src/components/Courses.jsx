@@ -1,13 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase';
-import { collection, query, where, getDocs, addDoc, deleteDoc, updateDoc, doc } from 'firebase/firestore';
+import React, { useState } from 'react';
+import { useData } from '../context/DataContext';
 import { BookOpen, Plus, Trash2, Edit2, AlertTriangle, Save, X } from 'lucide-react';
 
 export default function Courses() {
-  const { currentUser } = useAuth();
-  const [courses, setCourses] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { courses, loading, addCourse, updateCourse, deleteCourse, wipeOldData } = useData();
   
   const [newCourse, setNewCourse] = useState({
     name: '',
@@ -18,52 +14,26 @@ export default function Courses() {
   const [editingId, setEditingId] = useState(null);
   const [editCourse, setEditCourse] = useState({});
 
-  useEffect(() => {
-    fetchCourses();
-  }, [currentUser]);
-
-  async function fetchCourses() {
-    setLoading(true);
-    try {
-      const q = query(
-        collection(db, 'courses'), 
-        where('userId', '==', currentUser.uid)
-      );
-      const querySnapshot = await getDocs(q);
-      const coursesData = [];
-      querySnapshot.forEach((doc) => {
-        coursesData.push({ id: doc.id, ...doc.data() });
-      });
-      coursesData.sort((a, b) => a.name.localeCompare(b.name));
-      setCourses(coursesData);
-    } catch (error) {
-      console.error("Error fetching courses: ", error);
-    }
-    setLoading(false);
-  }
-
   async function handleAddCourse(e) {
     e.preventDefault();
-    if (!newCourse.name) return;
+    if (!newCourse.name.trim()) return;
 
     try {
-      await addDoc(collection(db, 'courses'), {
-        ...newCourse,
-        userId: currentUser.uid,
-        createdAt: new Date()
+      await addCourse({
+        name: newCourse.name.trim(),
+        color: newCourse.color,
+        generateTasks: newCourse.generateTasks
       });
       setNewCourse({ ...newCourse, name: '' });
-      fetchCourses();
     } catch (error) {
       console.error("Error adding course: ", error);
     }
   }
 
   async function handleDeleteCourse(id) {
-    if (!window.confirm("Are you sure you want to delete this course? This won't automatically delete associated timetable entries, but they may stop displaying correctly.")) return;
+    if (!window.confirm("Are you sure you want to delete this course? This will also permanently delete associated timetable entries and weekly tasks.")) return;
     try {
-      await deleteDoc(doc(db, 'courses', id));
-      fetchCourses();
+      await deleteCourse(id);
     } catch (error) {
       console.error("Error deleting course: ", error);
     }
@@ -75,35 +45,23 @@ export default function Courses() {
   }
 
   async function saveEdit() {
+    if (!editCourse.name?.trim()) return;
     try {
-      await updateDoc(doc(db, 'courses', editingId), {
-        name: editCourse.name,
+      await updateCourse(editingId, {
+        name: editCourse.name.trim(),
         color: editCourse.color,
         generateTasks: editCourse.generateTasks
       });
       setEditingId(null);
-      fetchCourses();
     } catch (error) {
       console.error("Error updating course: ", error);
     }
   }
 
-  // Temporary function for data migration requested by user
-  async function wipeOldData() {
+  async function handleWipeOldData() {
     if (!window.confirm("WARNING: This will delete ALL existing Timetable entries and Weekly Tasks permanently. Are you sure?")) return;
     try {
-      const timetableQ = query(collection(db, 'timetable'), where('userId', '==', currentUser.uid));
-      const timetableSnap = await getDocs(timetableQ);
-      for (const d of timetableSnap.docs) {
-        await deleteDoc(doc(db, 'timetable', d.id));
-      }
-      
-      const tasksQ = query(collection(db, 'tasks'), where('userId', '==', currentUser.uid));
-      const tasksSnap = await getDocs(tasksQ);
-      for (const d of tasksSnap.docs) {
-        await deleteDoc(doc(db, 'tasks', d.id));
-      }
-      
+      await wipeOldData();
       alert("All old data wiped successfully!");
     } catch (error) {
       console.error("Error wiping data: ", error);
@@ -118,7 +76,7 @@ export default function Courses() {
           <h1 className="text-3xl mb-1">Manage Courses</h1>
           <p className="text-muted">Create and organize your subjects</p>
         </div>
-        <button onClick={wipeOldData} className="btn bg-danger/10 text-danger hover:bg-danger hover:text-white flex items-center gap-2 transition-colors">
+        <button onClick={handleWipeOldData} className="btn bg-danger/10 text-danger hover:bg-danger hover:text-white flex items-center gap-2 transition-colors">
           <AlertTriangle size={18} /> Wipe Old Data
         </button>
       </div>
@@ -126,7 +84,7 @@ export default function Courses() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Add Course Form */}
         <div className="lg:col-span-1">
-          <div className="card sticky top-6">
+          <div className="card sticky top-6 animate-fade-in">
             <h3 className="text-xl mb-4 flex items-center gap-2"><Plus size={20} className="text-accent-primary"/> Add New Course</h3>
             <form onSubmit={handleAddCourse} className="flex flex-col gap-4">
               <div className="form-group mb-0">
@@ -207,11 +165,12 @@ export default function Courses() {
                         <div className="flex items-center gap-3">
                            <input 
                             type="checkbox" 
+                            id="editGenerateTasks"
                             checked={editCourse.generateTasks}
                             onChange={(e) => setEditCourse({...editCourse, generateTasks: e.target.checked})}
                             className="w-4 h-4 accent-accent-primary cursor-pointer"
                           />
-                          <span className="text-sm">Auto-generate weekly tasks</span>
+                          <label htmlFor="editGenerateTasks" className="text-sm select-none cursor-pointer">Auto-generate weekly tasks</label>
                         </div>
                         <div className="flex gap-2 justify-end mt-2">
                           <button onClick={() => setEditingId(null)} className="btn-icon bg-bg-secondary hover:bg-bg-tertiary">

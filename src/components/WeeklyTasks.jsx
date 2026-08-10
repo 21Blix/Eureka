@@ -1,191 +1,125 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { db } from '../firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, doc, Timestamp } from 'firebase/firestore';
-import { format, startOfWeek, endOfWeek } from 'date-fns';
-import { CheckCircle2, Circle, BookOpen, PenLine, Plus, Sparkles } from 'lucide-react';
+import { useData } from '../context/DataContext';
+import { format, startOfWeek, endOfWeek, parseISO } from 'date-fns';
+import { CheckCircle2, Circle, BookOpen, PenLine, Plus, Sparkles, AlertCircle } from 'lucide-react';
 
 export default function WeeklyTasks() {
   const { currentUser } = useAuth();
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { courses, tasks, loading, updateTask, addCustomTask } = useData();
   const [customTaskName, setCustomTaskName] = useState('');
 
-  // Weekly bounds
+  // Weekly bounds for current week
   const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-  const currentEnd = endOfWeek(new Date(), { weekStartsOn: 1 });
+  const currentStartStr = currentStart.toISOString();
 
+  // Selected week state (defaults to current week)
+  const [selectedWeek, setSelectedWeek] = useState(currentStartStr);
+
+  // Synchronize selectedWeek if a new week boundary starts
   useEffect(() => {
-    generateAndFetchTasks();
-  }, [currentUser]);
+    setSelectedWeek(currentStartStr);
+  }, [currentStartStr]);
 
-  async function generateAndFetchTasks() {
-    setLoading(true);
-    try {
-      const coursesQ = query(collection(db, 'courses'), where('userId', '==', currentUser.uid));
-      const coursesSnap = await getDocs(coursesQ);
-      const coursesMap = {};
-      const coursesToGenerate = [];
-
-      coursesSnap.forEach(doc => {
-        const data = doc.data();
-        coursesMap[doc.id] = data;
-        if (data.generateTasks !== false) {
-          coursesToGenerate.push({ id: doc.id, name: data.name, color: data.color || '#EF0107' });
-        }
-      });
-
-      const tasksQ = query(
-        collection(db, 'tasks'),
-        where('userId', '==', currentUser.uid),
-        where('weekStart', '==', currentStart.toISOString())
-      );
-      const tasksSnap = await getDocs(tasksQ);
-
-      const existingTaskCourseIds = new Set();
-      const loadedTasks = [];
-
-      tasksSnap.forEach(doc => {
-        const data = doc.data();
-        if (data.courseId) existingTaskCourseIds.add(data.courseId);
-
-        loadedTasks.push({
-          id: doc.id,
-          ...data,
-          displayCourseName: data.courseId && coursesMap[data.courseId]
-            ? coursesMap[data.courseId].name
-            : data.courseName,
-          courseColor: data.courseId && coursesMap[data.courseId]
-            ? coursesMap[data.courseId].color || '#EF0107'
-            : '#EF0107'
-        });
-      });
-
-      const newTasksPromises = [];
-      coursesToGenerate.forEach(course => {
-        if (!existingTaskCourseIds.has(course.id)) {
-          newTasksPromises.push(
-            addDoc(collection(db, 'tasks'), {
-              userId: currentUser.uid,
-              courseId: course.id,
-              courseName: course.name,
-              weekStart: currentStart.toISOString(),
-              completed: false,
-              topicStudied: false,
-              writtenToNotebook: false,
-              notes: '',
-              createdAt: Timestamp.now()
-            })
-          );
-        }
-      });
-
-      if (newTasksPromises.length > 0) {
-        await Promise.all(newTasksPromises);
-        const updatedTasksSnap = await getDocs(tasksQ);
-        const finalTasks = [];
-        updatedTasksSnap.forEach(d => {
-          const data = d.data();
-          finalTasks.push({
-            id: d.id,
-            ...data,
-            displayCourseName: data.courseId && coursesMap[data.courseId]
-              ? coursesMap[data.courseId].name
-              : data.courseName,
-            courseColor: data.courseId && coursesMap[data.courseId]
-              ? coursesMap[data.courseId].color || '#EF0107'
-              : '#EF0107'
-          });
-        });
-        setTasks(finalTasks);
-      } else {
-        setTasks(loadedTasks);
-      }
-    } catch (error) {
-      console.error('Error managing weekly tasks: ', error);
-    }
-    setLoading(false);
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
+        Loading your tasks...
+      </div>
+    );
   }
 
-  async function toggleTaskCheckpoint(taskId, field, currentFieldValue) {
-    try {
-      const task = tasks.find(t => t.id === taskId);
-      const updatedFieldValue = !currentFieldValue;
-      const updateData = { [field]: updatedFieldValue };
+  // 1. Gather all unique weeks from the tasks list, ensuring the current week is always present
+  const uniqueWeeks = Array.from(
+    new Set([
+      currentStartStr,
+      ...tasks.map(t => t.weekStart).filter(Boolean)
+    ])
+  ).sort((a, b) => new Date(b) - new Date(a));
 
-      const otherField = field === 'topicStudied' ? 'writtenToNotebook' : 'topicStudied';
-      const otherFieldValue = task[otherField] || false;
-      const isCompleted = updatedFieldValue && otherFieldValue;
+  // Determine dates for selected week
+  const selectedStart = parseISO(selectedWeek);
+  const selectedEnd = endOfWeek(selectedStart, { weekStartsOn: 1 });
 
-      updateData.completed = isCompleted;
-      if (isCompleted) updateData.completedAt = Timestamp.now();
+  // 2. Build course map for details joining
+  const coursesMap = {};
+  courses.forEach(c => {
+    coursesMap[c.id] = c;
+  });
 
-      await updateDoc(doc(db, 'tasks', taskId), updateData);
-      setTasks(tasks.map(t => t.id === taskId ? { ...t, ...updateData } : t));
-    } catch (error) {
-      console.error('Error updating task: ', error);
-    }
-  }
-
-  async function toggleTaskCompletion(taskId, currentStatus) {
-    try {
-      const updateData = {
-        completed: !currentStatus,
-        completedAt: !currentStatus ? Timestamp.now() : null,
-        topicStudied: !currentStatus,
-        writtenToNotebook: !currentStatus,
-      };
-      await updateDoc(doc(db, 'tasks', taskId), updateData);
-      setTasks(tasks.map(t => t.id === taskId ? { ...t, ...updateData } : t));
-    } catch (error) {
-      console.error('Error updating task: ', error);
-    }
-  }
-
-  async function updateNotes(taskId, notes) {
-    try {
-      await updateDoc(doc(db, 'tasks', taskId), { notes });
-    } catch (error) {
-      console.error('Error updating notes: ', error);
-    }
-  }
-
-  const handleNotesChange = (taskId, value) => {
-    setTasks(tasks.map(t => t.id === taskId ? { ...t, notes: value } : t));
+  const processTask = (task) => {
+    const courseInfo = task.courseId ? coursesMap[task.courseId] : null;
+    return {
+      ...task,
+      displayCourseName: courseInfo ? courseInfo.name : task.courseName,
+      courseColor: courseInfo ? courseInfo.color || '#EF0107' : (task.isCustom ? '#6366f1' : '#EF0107')
+    };
   };
 
+  // 3. Filter active week tasks
+  const activeTasks = tasks
+    .filter(t => t.weekStart === selectedWeek)
+    .map(processTask);
+
+  // 4. Filter backlog tasks (tasks from previous weeks that are not completed)
+  // Only show backlog when viewing the current week
+  const backlogTasks = selectedWeek === currentStartStr
+    ? tasks.filter(t => t.weekStart < currentStartStr && !t.completed).map(processTask)
+    : [];
+
+  // Toggle checkpoint
+  async function toggleTaskCheckpoint(taskId, field, currentFieldValue) {
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+
+    const updatedFieldValue = !currentFieldValue;
+    const updateData = { [field]: updatedFieldValue };
+
+    const otherField = field === 'topicStudied' ? 'writtenToNotebook' : 'topicStudied';
+    const otherFieldValue = task[otherField] || false;
+    const isCompleted = updatedFieldValue && otherFieldValue;
+
+    updateData.completed = isCompleted;
+    if (isCompleted) updateData.completedAt = new Date().toISOString();
+
+    await updateTask(taskId, updateData);
+  }
+
+  // Toggle completion
+  async function toggleTaskCompletion(taskId, currentStatus) {
+    const updateData = {
+      completed: !currentStatus,
+      completedAt: !currentStatus ? new Date().toISOString() : null,
+      topicStudied: !currentStatus,
+      writtenToNotebook: !currentStatus,
+    };
+    await updateTask(taskId, updateData);
+  }
+
+  // Save notes
+  async function handleNotesBlur(taskId, notes) {
+    await updateTask(taskId, { notes });
+  }
+
+  // Add custom task
   async function handleAddCustomTask(e) {
     e.preventDefault();
     if (!customTaskName.trim()) return;
     try {
-      const docRef = await addDoc(collection(db, 'tasks'), {
-        userId: currentUser.uid,
-        courseName: customTaskName,
-        weekStart: currentStart.toISOString(),
-        completed: false,
-        topicStudied: false,
-        writtenToNotebook: false,
-        notes: '',
-        isCustom: true,
-        createdAt: Timestamp.now()
-      });
-      setTasks([...tasks, {
-        id: docRef.id,
-        courseName: customTaskName,
-        displayCourseName: customTaskName,
-        courseColor: '#6366f1',
-        weekStart: currentStart.toISOString(),
-        completed: false, topicStudied: false, writtenToNotebook: false, notes: '', isCustom: true
-      }]);
+      await addCustomTask(customTaskName.trim());
       setCustomTaskName('');
     } catch (error) {
       console.error('Error adding custom task', error);
     }
   }
 
-  const pendingTasks = tasks.filter(t => !t.completed);
-  const completedTasks = tasks.filter(t => t.completed);
-  const completionRate = tasks.length > 0 ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
+  const pendingTasks = activeTasks.filter(t => !t.completed);
+  const completedTasks = activeTasks.filter(t => t.completed);
+  
+  // Stats should encompass both active week tasks and backlog tasks currently shown
+  const totalDisplayTasks = activeTasks.length + backlogTasks.length;
+  const totalCompletedDisplayTasks = completedTasks.length;
+  const completionRate = totalDisplayTasks > 0 ? Math.round((totalCompletedDisplayTasks / totalDisplayTasks) * 100) : 0;
 
   return (
     <div className="animate-fade-in">
@@ -194,51 +128,76 @@ export default function WeeklyTasks() {
         <div>
           <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem' }}>Weekly Study Tasks</h1>
           <p className="text-muted">
-            {format(currentStart, 'MMM do')} — {format(currentEnd, 'MMM do, yyyy')}
+            {format(selectedStart, 'MMM do')} — {format(selectedEnd, 'MMM do, yyyy')}
           </p>
         </div>
 
-        {/* Progress pill */}
-        {tasks.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          {/* Week Selector Dropdown */}
           <div style={{
-            display: 'flex', alignItems: 'center', gap: '0.75rem',
-            padding: '0.5rem 1rem',
+            display: 'flex', alignItems: 'center', gap: '0.5rem',
             background: 'var(--bg-secondary)',
             border: '1px solid var(--bg-tertiary)',
-            borderRadius: 999,
+            borderRadius: 10, padding: '0.4rem 0.75rem 0.4rem 1rem'
           }}>
-            <div style={{ position: 'relative', width: 36, height: 36 }}>
-              <svg width="36" height="36" viewBox="0 0 36 36" style={{ transform: 'rotate(-90deg)' }}>
-                <circle cx="18" cy="18" r="14" fill="none" stroke="var(--bg-tertiary)" strokeWidth="3" />
-                <circle cx="18" cy="18" r="14" fill="none"
-                  stroke="var(--success)"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeDasharray={`${2 * Math.PI * 14}`}
-                  strokeDashoffset={`${2 * Math.PI * 14 * (1 - completionRate / 100)}`}
-                  style={{ transition: 'stroke-dashoffset 0.5s ease' }}
-                />
-              </svg>
-              <span style={{
-                position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-primary)'
-              }}>{completionRate}%</span>
-            </div>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              <strong style={{ color: 'var(--text-primary)' }}>{completedTasks.length}</strong> / {tasks.length} done
-            </span>
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Week:</span>
+            <select
+              style={{
+                border: 'none', background: 'transparent', color: 'var(--text-primary)',
+                fontFamily: "'Inter', sans-serif", fontWeight: 600, fontSize: '0.85rem',
+                cursor: 'pointer', outline: 'none', minWidth: 160
+              }}
+              value={selectedWeek}
+              onChange={(e) => setSelectedWeek(e.target.value)}
+            >
+              {uniqueWeeks.map(wk => {
+                const date = parseISO(wk);
+                const label = wk === currentStartStr
+                  ? `Week of ${format(date, 'MMM do')} (Current)`
+                  : `Week of ${format(date, 'MMM do, yyyy')}`;
+                return <option key={wk} value={wk}>{label}</option>;
+              })}
+            </select>
           </div>
-        )}
+
+          {/* Progress pill */}
+          {totalDisplayTasks > 0 && (
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: '0.75rem',
+              padding: '0.5rem 1rem',
+              background: 'var(--bg-secondary)',
+              border: '1px solid var(--bg-tertiary)',
+              borderRadius: 999,
+            }}>
+              <div style={{ position: 'relative', width: 36, height: 36 }}>
+                <svg width="36" height="36" viewBox="0 0 36 36" style={{ transform: 'rotate(-90deg)' }}>
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="var(--bg-tertiary)" strokeWidth="3" />
+                  <circle cx="18" cy="18" r="14" fill="none"
+                    stroke="var(--success)"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeDasharray={`${2 * Math.PI * 14}`}
+                    strokeDashoffset={`${2 * Math.PI * 14 * (1 - completionRate / 100)}`}
+                    style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+                  />
+                </svg>
+                <span style={{
+                  position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '0.6rem', fontWeight: 700, color: 'var(--text-primary)'
+                }}>{completionRate}%</span>
+              </div>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                <strong style={{ color: 'var(--text-primary)' }}>{totalCompletedDisplayTasks}</strong> / {totalDisplayTasks} done
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {loading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
-          Loading your tasks...
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
-          {/* Add custom task */}
+        {/* Add custom task */}
+        {selectedWeek === currentStartStr && (
           <div className="card" style={{ padding: '1rem 1.25rem' }}>
             <form onSubmit={handleAddCustomTask} style={{ display: 'flex', gap: '0.75rem', margin: 0 }}>
               <input
@@ -254,77 +213,105 @@ export default function WeeklyTasks() {
               </button>
             </form>
           </div>
+        )}
 
-          {/* Pending Tasks */}
+        {/* Backlog Section */}
+        {selectedWeek === currentStartStr && backlogTasks.length > 0 && (
           <div>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              <Circle size={16} />
-              Pending · {pendingTasks.length}
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--danger)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <AlertCircle size={16} />
+              Backlog from Previous Weeks · {backlogTasks.length}
             </h3>
-
-            {pendingTasks.length === 0 ? (
-              <div className="card" style={{ textAlign: 'center', padding: '3rem', border: '1px dashed var(--bg-tertiary)' }}>
-                <Sparkles size={32} style={{ margin: '0 auto 0.75rem', color: 'var(--success)', opacity: 0.7 }} />
-                <p style={{ color: 'var(--text-secondary)' }}>All caught up for this week!</p>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {pendingTasks.map(task => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    onToggleCheckpoint={toggleTaskCheckpoint}
-                    onNotesChange={handleNotesChange}
-                    onNotesBlur={updateNotes}
-                  />
-                ))}
-              </div>
-            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {backlogTasks.map(task => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  onToggleCheckpoint={toggleTaskCheckpoint}
+                  onNotesBlur={handleNotesBlur}
+                  isBacklog={true}
+                />
+              ))}
+            </div>
           </div>
+        )}
 
-          {/* Completed Tasks */}
-          {completedTasks.length > 0 && (
-            <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                <CheckCircle2 size={16} style={{ color: 'var(--success)' }} />
-                Completed · {completedTasks.length}
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.75rem' }}>
-                {completedTasks.map(task => (
-                  <div
-                    key={task.id}
-                    className="card"
-                    style={{ opacity: 0.55, display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.875rem 1.25rem', cursor: 'pointer', transition: 'opacity 0.2s' }}
-                    onClick={() => toggleTaskCompletion(task.id, task.completed)}
-                    onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
-                    onMouseLeave={e => e.currentTarget.style.opacity = '0.55'}
-                  >
-                    <CheckCircle2 size={20} style={{ color: 'var(--success)', flexShrink: 0 }} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ textDecoration: 'line-through', color: 'var(--text-secondary)', fontSize: '0.95rem', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {task.displayCourseName}
-                      </p>
-                      {task.notes && (
-                        <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {task.notes}
-                        </p>
-                      )}
-                    </div>
-                    <div style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: task.courseColor, flexShrink: 0 }} />
-                  </div>
-                ))}
-              </div>
+        {/* Pending Tasks */}
+        <div>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <Circle size={16} />
+            Pending · {pendingTasks.length}
+          </h3>
+
+          {pendingTasks.length === 0 ? (
+            <div className="card" style={{ textAlign: 'center', padding: '3rem', border: '1px dashed var(--bg-tertiary)' }}>
+              <Sparkles size={32} style={{ margin: '0 auto 0.75rem', color: 'var(--success)', opacity: 0.7 }} />
+              <p style={{ color: 'var(--text-secondary)' }}>All caught up for this week!</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {pendingTasks.map(task => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  onToggleCheckpoint={toggleTaskCheckpoint}
+                  onNotesBlur={handleNotesBlur}
+                  isBacklog={false}
+                />
+              ))}
             </div>
           )}
         </div>
-      )}
+
+        {/* Completed Tasks */}
+        {completedTasks.length > 0 && (
+          <div>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <CheckCircle2 size={16} style={{ color: 'var(--success)' }} />
+              Completed · {completedTasks.length}
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '0.75rem' }}>
+              {completedTasks.map(task => (
+                <div
+                  key={task.id}
+                  className="card"
+                  style={{ opacity: 0.55, display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.875rem 1.25rem', cursor: 'pointer', transition: 'opacity 0.2s' }}
+                  onClick={() => toggleTaskCompletion(task.id, task.completed)}
+                  onMouseEnter={e => e.currentTarget.style.opacity = '0.9'}
+                  onMouseLeave={e => e.currentTarget.style.opacity = '0.55'}
+                >
+                  <CheckCircle2 size={20} style={{ color: 'var(--success)', flexShrink: 0 }} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ textDecoration: 'line-through', color: 'var(--text-secondary)', fontSize: '0.95rem', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {task.displayCourseName}
+                    </p>
+                    {task.notes && (
+                      <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {task.notes}
+                      </p>
+                    )}
+                  </div>
+                  <div style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: task.courseColor, flexShrink: 0 }} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
 // ─── TaskCard sub-component ──────────────────────────────────────────────────
 
-function TaskCard({ task, onToggleCheckpoint, onNotesChange, onNotesBlur }) {
+function TaskCard({ task, onToggleCheckpoint, onNotesBlur, isBacklog }) {
+  const [localNotes, setLocalNotes] = useState(task.notes || '');
+
+  // Keep local notes updated if task changes in context
+  useEffect(() => {
+    setLocalNotes(task.notes || '');
+  }, [task.notes]);
+
   const bothDone = task.topicStudied && task.writtenToNotebook;
 
   return (
@@ -341,6 +328,17 @@ function TaskCard({ task, onToggleCheckpoint, onNotesChange, onNotesBlur }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
         <div style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: task.courseColor, flexShrink: 0 }} />
         <h4 style={{ fontSize: '1rem', fontWeight: 600, margin: 0, flex: 1 }}>{task.displayCourseName}</h4>
+        
+        {isBacklog && (
+          <span style={{
+            fontSize: '0.7rem', fontWeight: 700, color: 'var(--danger)',
+            background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)',
+            padding: '0.15rem 0.6rem', borderRadius: 999, letterSpacing: '0.04em', marginRight: '0.5rem'
+          }}>
+            BACKLOG
+          </span>
+        )}
+
         {bothDone && (
           <span style={{
             fontSize: '0.7rem', fontWeight: 600, color: 'var(--success)',
@@ -373,9 +371,9 @@ function TaskCard({ task, onToggleCheckpoint, onNotesChange, onNotesBlur }) {
         className="form-input"
         placeholder="Add notes, topics, or assignments..."
         rows={2}
-        value={task.notes || ''}
-        onChange={(e) => onNotesChange(task.id, e.target.value)}
-        onBlur={(e) => onNotesBlur(task.id, e.target.value)}
+        value={localNotes}
+        onChange={(e) => setLocalNotes(e.target.value)}
+        onBlur={() => onNotesBlur(task.id, localNotes)}
         style={{
           resize: 'none',
           fontSize: '0.85rem',

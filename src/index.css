@@ -383,3 +383,12 @@ h1, h2, h3, h4, h5, h6 {
     font-size: 3.5rem;
   }
 }
+
+/* Elegant slow rotation for theme icons */
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.animate-spin-slow {
+  animation: spin-slow 12s linear infinite;
+}
