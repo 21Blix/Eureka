@@ -97,7 +97,9 @@ export default function StudyTimer() {
   const circumference = 2 * Math.PI * r;
 
   const getSubtext = () => {
-    const status = isActive ? 'Focusing' : displaySeconds > 0 ? 'Paused' : 'Ready to focus';
+    if (isActive) return 'Focusing';
+    
+    const status = displaySeconds > 0 ? 'Paused' : 'Ready to focus';
     if (goalMinutes > 0) {
       const pct = Math.round((displaySeconds / goalSeconds) * 100);
       return `${status} · ${pct}% of ${goalMinutes}m goal`;

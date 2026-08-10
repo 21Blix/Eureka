@@ -273,10 +273,10 @@ export default function Layout() {
       {/* Mobile Header */}
       <div className="mobile-header">
         <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center w-8 h-8 rounded bg-text-primary">
-            <BookOpen size={16} color="var(--bg-primary)" />
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
+            <BookOpen size={16} color="white" />
           </div>
-          <h2 className="text-xl m-0 text-text-primary font-bold tracking-tight">Eureka</h2>
+          <h2 className="text-2xl m-0 text-text-primary font-bold tracking-tighter">Eureka</h2>
         </div>
         <div className="flex gap-2">
           <button className="btn-icon" onClick={toggleTheme}>
@@ -297,10 +297,10 @@ export default function Layout() {
       <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`}>
         <div className="flex items-center justify-between mb-10 px-2">
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-8 h-8 rounded bg-text-primary">
-              <BookOpen size={16} color="var(--bg-primary)" />
+            <div className="flex items-center justify-center w-9 h-9 rounded-xl shadow-sm" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
+              <BookOpen size={18} color="white" />
             </div>
-            <h2 className="text-xl m-0 text-text-primary font-bold tracking-tight">Eureka</h2>
+            <h2 className="text-2xl m-0 text-text-primary font-bold tracking-tighter">Eureka</h2>
           </div>
           <button
             className="btn-icon"
@@ -321,30 +321,26 @@ export default function Layout() {
                 if (!guardTarget) setIsSidebarOpen(false);
               }}
               className={({ isActive }) =>
-                `flex items-center gap-4 px-4 py-3 transition-all ${
+                `flex items-center gap-4 px-4 py-3 transition-all rounded-lg my-0.5 ${
                   isActive
-                    ? 'font-semibold text-text-primary'
-                    : 'text-text-secondary hover:text-text-primary'
+                    ? 'text-text-primary bg-bg-tertiary/50 shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary/20'
                 }`
               }
-              style={({ isActive }) =>
-                isActive
-                  ? { borderLeft: '3px solid var(--accent-primary)', marginLeft: '-2px' }
-                  : { borderLeft: '3px solid transparent', marginLeft: '-2px' }
-              }
+              style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.05rem', fontWeight: 600 }}
             >
               <item.icon size={18} />
               {item.name}
               {/* Live indicator on Study Timer nav item */}
               {item.path === '/timer' && sessionRunning && (
                 <span style={{
-                  marginLeft: 'auto', fontSize: '0.7rem', fontWeight: 700,
+                  marginLeft: 'auto', fontSize: '0.65rem', fontWeight: 700,
                   color: isActive ? 'var(--danger)' : 'var(--success)',
                   background: isActive ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)',
-                  padding: '0.1rem 0.5rem', borderRadius: 999,
-                  fontVariantNumeric: 'tabular-nums'
+                  padding: '0.15rem 0.5rem', borderRadius: 999,
+                  fontFamily: "'Inter', sans-serif", letterSpacing: '0.02em'
                 }}>
-                  {isActive ? '● LIVE' : '⏸ PAUSED'}
+                  {isActive ? '● LIVE' : 'PAUSED'}
                 </span>
               )}
             </NavLink>
