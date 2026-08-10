@@ -9,17 +9,33 @@ const FALLBACK_QUOTES = [
   { q: "The only way to do great work is to love what you do.", a: "Steve Jobs" },
   { q: "Believe you can and you're halfway there.", a: "Theodore Roosevelt" },
   { q: "It always seems impossible until it's done.", a: "Nelson Mandela" },
-  { q: "Do not wait; the time will never be 'just right.'", a: "Napoleon Hill" },
-  { q: "Success is not final, failure is not fatal: it is the courage to continue that counts.", a: "Winston Churchill" },
-  { q: "Learning never exhausts the mind.", a: "Leonardo da Vinci" },
   { q: "The secret of getting ahead is getting started.", a: "Mark Twain" },
+  { q: "Learning never exhausts the mind.", a: "Leonardo da Vinci" },
   { q: "Act as if what you do makes a difference. It does.", a: "William James" },
+  { q: "Success is not final, failure is not fatal: it is the courage to continue that counts.", a: "Winston Churchill" },
+  { q: "An investment in knowledge pays the best interest.", a: "Benjamin Franklin" },
+  { q: "The beautiful thing about learning is that no one can take it away from you.", a: "B.B. King" },
+  { q: "Education is not the filling of a pail, but the lighting of a fire.", a: "W.B. Yeats" },
+  { q: "The more that you read, the more things you will know.", a: "Dr. Seuss" },
+  { q: "Push yourself, because no one else is going to do it for you.", a: "Unknown" },
+  { q: "Great things never come from comfort zones.", a: "Unknown" },
+  { q: "Dream it. Wish it. Do it.", a: "Unknown" },
+  { q: "Don't watch the clock; do what it does. Keep going.", a: "Sam Levenson" },
+  { q: "Success usually comes to those who are too busy to be looking for it.", a: "Henry David Thoreau" },
+  { q: "Hard work beats talent when talent doesn't work hard.", a: "Tim Notke" },
+  { q: "The expert in anything was once a beginner.", a: "Helen Hayes" },
+  { q: "Strive for progress, not perfection.", a: "Unknown" },
+  { q: "Small daily improvements are the key to staggering long-term results.", a: "Unknown" },
 ];
+
+function randomFallback() {
+  return FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)];
+}
 
 export default function Dashboard() {
   const { currentUser } = useAuth();
   const { courses, timetable, tasks, loading } = useData();
-  const [quote, setQuote] = useState(null);
+  const [quote, setQuote] = useState(randomFallback); // show immediately — no flicker
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const today = new Date();
@@ -32,18 +48,27 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    async function fetchQuote() {
+    // Try to fetch a fresh quote in the background with a hard 4-second timeout.
+    // The fallback is already shown, so this is purely a silent upgrade.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+    async function tryFetchQuote() {
       try {
-        const r = await fetch('https://zenquotes.io/api/random');
-        if (r.ok) { const d = await r.json(); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
-      } catch (_) { }
-      try {
-        const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent('https://zenquotes.io/api/random')}`);
-        if (r.ok) { const p = await r.json(); const d = JSON.parse(p.contents); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
-      } catch (_) { }
-      setQuote(FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)]);
+        const r = await fetch('https://zenquotes.io/api/random', { signal: controller.signal });
+        if (r.ok) {
+          const d = await r.json();
+          if (d?.[0]?.q) { setQuote({ q: d[0].q, a: d[0].a }); }
+        }
+      } catch (_) {
+        // Silently fall back — the initial fallback quote is already displayed.
+      } finally {
+        clearTimeout(timeoutId);
+      }
     }
-    fetchQuote();
+
+    tryFetchQuote();
+    return () => { controller.abort(); clearTimeout(timeoutId); };
   }, []);
 
   if (loading) {
