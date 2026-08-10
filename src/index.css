@@ -466,3 +466,127 @@ h1, h2, h3, h4, h5, h6 {
   background-color: color-mix(in srgb, var(--danger) 8%, transparent);
   border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 }
+
+/* ── Dashboard Shell (Option D) ──────────────────────────────────────────── */
+
+/* Hero body layout: greeting | divider | next class */
+.db-hero-body {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  min-height: 220px;
+}
+
+.db-hero-greeting {
+  flex: 1.1;
+  padding: 2.5rem 2.25rem;
+}
+
+.db-hero-divider {
+  width: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  margin: 1.5rem 0;
+}
+
+.db-hero-next {
+  flex: 0.9;
+  padding: 2.5rem 2.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Three equal panels below hero */
+.db-panels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.db-panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--bg-tertiary);
+  border-radius: 16px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-height: 340px;
+}
+
+.db-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--bg-tertiary);
+}
+
+.db-panel-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-secondary);
+}
+
+/* Action card rows in panel 3 */
+.db-action-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--bg-tertiary);
+  background: var(--bg-primary);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.db-action-card:hover {
+  border-color: var(--accent-primary);
+  background: var(--bg-secondary);
+  transform: translateX(3px);
+}
+
+/* ── Dashboard mobile responsive ─────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .db-panels {
+    grid-template-columns: 1fr 1fr;
+  }
+  .db-panel:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .db-hero-body {
+    flex-direction: column;
+    min-height: unset;
+  }
+  .db-hero-greeting {
+    padding: 1.75rem 1.5rem 1rem;
+  }
+  .db-hero-divider {
+    width: 100%;
+    height: 1px;
+    margin: 0 1.5rem;
+    width: calc(100% - 3rem);
+  }
+  .db-hero-next {
+    padding: 1rem 1.5rem 1.75rem;
+  }
+  .db-panels {
+    grid-template-columns: 1fr;
+  }
+  .db-panel:last-child {
+    grid-column: unset;
+  }
+  .db-panel {
+    min-height: unset;
+  }
+}

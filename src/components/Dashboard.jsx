@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { format, startOfWeek, parse, isAfter, isBefore, differenceInMinutes } from 'date-fns';
 import { Link } from 'react-router-dom';
-import { Clock, BookOpen, AlertCircle, CheckCircle2, Play, Check, Quote } from 'lucide-react';
+import { Clock, BookOpen, AlertCircle, CheckCircle2, Play, ArrowRight, Zap } from 'lucide-react';
 
 const FALLBACK_QUOTES = [
   { q: "The only way to do great work is to love what you do.", a: "Steve Jobs" },
@@ -24,9 +24,8 @@ export default function Dashboard() {
 
   const today = new Date();
   const dayName = format(today, 'EEEE');
-  const dateFormatted = format(today, 'MMMM do, yyyy');
+  const dateStr = format(today, 'MMMM d, yyyy');
 
-  // Update current time every minute for live class tracking
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
     return () => clearInterval(timer);
@@ -35,290 +34,382 @@ export default function Dashboard() {
   useEffect(() => {
     async function fetchQuote() {
       try {
-        const response = await fetch('https://zenquotes.io/api/random');
-        if (response.ok) {
-          const data = await response.json();
-          if (data && data[0]) {
-            setQuote({ q: data[0].q, a: data[0].a });
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn("Direct ZenQuotes fetch failed, trying proxy...", err);
-      }
-
+        const r = await fetch('https://zenquotes.io/api/random');
+        if (r.ok) { const d = await r.json(); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
+      } catch (_) {}
       try {
-        const response = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent('https://zenquotes.io/api/random')}`);
-        if (response.ok) {
-          const proxyData = await response.json();
-          const data = JSON.parse(proxyData.contents);
-          if (data && data[0]) {
-            setQuote({ q: data[0].q, a: data[0].a });
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn("Proxy ZenQuotes fetch failed, using fallback.", err);
-      }
-
-      const randomIndex = Math.floor(Math.random() * FALLBACK_QUOTES.length);
-      setQuote(FALLBACK_QUOTES[randomIndex]);
+        const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent('https://zenquotes.io/api/random')}`);
+        if (r.ok) { const p = await r.json(); const d = JSON.parse(p.contents); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
+      } catch (_) {}
+      setQuote(FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)]);
     }
-
     fetchQuote();
   }, []);
 
   if (loading) {
     return (
-      <div className="animate-fade-in flex items-center justify-center min-h-[50vh] text-muted">
-        <div className="flex flex-col items-center gap-4">
-          <div className="animate-spin-slow">
-            <Clock size={32} style={{ color: 'var(--accent-primary)' }} />
-          </div>
-          <span className="text-lg font-semibold text-text-secondary">Loading Dashboard...</span>
-        </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>
+        <div className="animate-spin-slow"><Clock size={28} style={{ color: 'var(--accent-primary)' }} /></div>
+        <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Loading...</span>
       </div>
     );
   }
 
-  // 1. Process today's classes from cached timetable
+  // — Process timetable —
   const todayClasses = timetable
     .filter(cls => cls.day === dayName)
     .map(cls => {
       const courseInfo = courses.find(c => c.id === cls.courseId);
-      
-      let status = 'upcoming'; // upcoming, live, finished
-      let statusMessage = '';
-      let isLive = false;
-
+      let status = 'upcoming', statusMsg = '', isLive = false;
       try {
-        const startTime = parse(cls.startTime, 'HH:mm', currentTime);
-        const endTime = parse(cls.endTime, 'HH:mm', currentTime);
-
-        if (isAfter(currentTime, endTime)) {
-          status = 'finished';
-          statusMessage = 'Finished';
-        } else if (isAfter(currentTime, startTime) && isBefore(currentTime, endTime)) {
-          status = 'live';
-          isLive = true;
-          const minsLeft = differenceInMinutes(endTime, currentTime);
-          statusMessage = `Live Now · ${minsLeft}m left`;
+        const st = parse(cls.startTime, 'HH:mm', currentTime);
+        const et = parse(cls.endTime, 'HH:mm', currentTime);
+        if (isAfter(currentTime, et)) {
+          status = 'finished'; statusMsg = 'Done';
+        } else if (isAfter(currentTime, st) && isBefore(currentTime, et)) {
+          status = 'live'; isLive = true;
+          const m = differenceInMinutes(et, currentTime);
+          statusMsg = `${m}m left`;
         } else {
           status = 'upcoming';
-          const minsUntil = differenceInMinutes(startTime, currentTime);
-          if (minsUntil <= 60 && minsUntil > 0) {
-            statusMessage = `Starts in ${minsUntil}m`;
-          } else {
-            statusMessage = `Upcoming`;
-          }
+          const m = differenceInMinutes(st, currentTime);
+          statusMsg = m <= 60 && m > 0 ? `in ${m}m` : cls.startTime;
         }
-      } catch (e) {
-        statusMessage = '';
-      }
-
+      } catch (_) { statusMsg = cls.startTime; }
       return {
-        id: cls.id,
-        ...cls,
-        courseName: courseInfo ? courseInfo.name : (cls.name || 'Unknown Course'),
-        color: courseInfo ? courseInfo.color : (cls.color || 'var(--accent-primary)'),
-        status,
-        statusMessage,
-        isLive
+        id: cls.id, ...cls,
+        courseName: courseInfo?.name ?? (cls.name || 'Unknown'),
+        color: courseInfo?.color ?? (cls.color || 'var(--accent-primary)'),
+        status, statusMsg, isLive
       };
     })
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
 
-  // Determine the next class (first one that is live or upcoming)
   const nextClass = todayClasses.find(c => c.status === 'live' || c.status === 'upcoming');
 
-  // 2. Process tasks statistics for current week
+  // — Tasks —
   const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 }).toISOString();
-  const currentWeekTasks = tasks.filter(t => t.weekStart === currentStart);
-  const pendingTasksCount = currentWeekTasks.filter(t => !t.completed).length;
-  const completedTasksCount = currentWeekTasks.filter(t => t.completed).length;
-
-  const totalTasks = pendingTasksCount + completedTasksCount;
-  const progressPercent = totalTasks === 0 ? 0 : Math.round((completedTasksCount / totalTasks) * 100);
+  const weekTasks = tasks.filter(t => t.weekStart === currentStart);
+  const pending = weekTasks.filter(t => !t.completed).length;
+  const completed = weekTasks.filter(t => t.completed).length;
+  const total = pending + completed;
+  const progress = total === 0 ? 0 : Math.round((completed / total) * 100);
 
   return (
-    <div className="animate-fade-in flex flex-col gap-10 pb-16 max-w-6xl mx-auto">
-      
-      {/* 1. Hello Card */}
-      <div className="flex flex-col">
-        <h1 className="text-4xl md:text-5xl mb-2 text-text-primary font-bold tracking-tight">Hello there!</h1>
-        <p className="text-muted text-xl font-medium tracking-wide">{dayName}, {dateFormatted}</p>
-      </div>
-      
-      {/* 2. Large Quote Card */}
-      {quote && (
-        <div className="card shadow-premium p-8 md:p-10 rounded-3xl flex flex-col gap-6 relative overflow-hidden bg-bg-secondary border border-bg-tertiary">
-          <Quote size={80} className="absolute -top-4 -left-4 text-bg-tertiary opacity-50" />
-          <div className="relative z-10 flex flex-col gap-4 pl-4 md:pl-8 border-l-4 border-accent-primary">
-            <p className="text-xl md:text-3xl italic text-text-primary font-semibold leading-relaxed" style={{ fontFamily: "'Outfit', sans-serif" }}>
-              "{quote.q}"
+    <div className="animate-fade-in db-shell" style={{ maxWidth: 1100, margin: '0 auto' }}>
+
+      {/* ═══════════════════════════════════════════════
+          HERO — full-width dark accent panel
+      ═══════════════════════════════════════════════ */}
+      <div className="db-hero" style={{
+        background: 'linear-gradient(135deg, var(--text-primary) 0%, color-mix(in srgb, var(--text-primary) 80%, var(--accent-primary)) 100%)',
+        borderRadius: 20,
+        padding: '0',
+        marginBottom: '2rem',
+        overflow: 'hidden',
+        position: 'relative',
+      }}>
+        {/* Decorative radial glow */}
+        <div style={{
+          position: 'absolute', top: '-60px', right: '-60px',
+          width: 280, height: 280, borderRadius: '50%',
+          background: 'var(--accent-primary)',
+          opacity: 0.12, filter: 'blur(60px)',
+          pointerEvents: 'none',
+        }} />
+        <div style={{
+          position: 'absolute', bottom: '-80px', left: '30%',
+          width: 220, height: 220, borderRadius: '50%',
+          background: 'var(--accent-primary)',
+          opacity: 0.07, filter: 'blur(60px)',
+          pointerEvents: 'none',
+        }} />
+
+        {/* Hero body */}
+        <div className="db-hero-body">
+          {/* Left — Greeting */}
+          <div className="db-hero-greeting">
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', marginBottom: '0.4rem' }}>
+              {dayName} · {dateStr}
             </p>
-            <p className="text-sm md:text-base text-text-secondary font-bold tracking-widest uppercase">
-              — {quote.a}
+            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 800, color: '#fff', lineHeight: 1.1, marginBottom: '0.5rem', letterSpacing: '-0.03em' }}>
+              Good {getTimeOfDay()}!
+            </h1>
+            {quote && (
+              <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.55)', fontStyle: 'italic', maxWidth: 340, lineHeight: 1.6, marginTop: '0.75rem' }}>
+                "{quote.q}"
+                <span style={{ display: 'block', marginTop: '0.3rem', fontStyle: 'normal', fontWeight: 700, color: 'rgba(255,255,255,0.35)', fontSize: '0.72rem', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  — {quote.a}
+                </span>
+              </p>
+            )}
+          </div>
+
+          {/* Divider */}
+          <div className="db-hero-divider" />
+
+          {/* Right — Next class */}
+          <div className="db-hero-next">
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', marginBottom: '0.75rem' }}>
+              Up Next
             </p>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Stats Cards (Horizontal) */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="card shadow-premium hover-lift p-6 flex flex-col gap-4 rounded-2xl border-t-4 border-warning">
-          <div className="flex items-center justify-between">
-            <div className="p-3 bg-warning/10 text-warning rounded-2xl">
-              <AlertCircle size={28} />
-            </div>
-            <h3 className="text-5xl font-extrabold text-text-primary">{pendingTasksCount}</h3>
-          </div>
-          <p className="text-muted text-sm font-bold uppercase tracking-wider">Pending Tasks</p>
-        </div>
-        
-        <div className="card shadow-premium hover-lift p-6 flex flex-col gap-4 rounded-2xl border-t-4 border-success">
-          <div className="flex items-center justify-between">
-            <div className="p-3 bg-success/10 text-success rounded-2xl">
-              <CheckCircle2 size={28} />
-            </div>
-            <h3 className="text-5xl font-extrabold text-text-primary">{completedTasksCount}</h3>
-          </div>
-          <p className="text-muted text-sm font-bold uppercase tracking-wider">Completed Tasks</p>
-        </div>
-        
-        <div className="card shadow-premium hover-lift p-6 flex flex-col justify-between gap-3 rounded-2xl border-t-4 border-accent-primary">
-          <div className="flex justify-between items-center text-sm mb-4">
-            <span className="text-muted font-bold uppercase tracking-wider">Weekly Progress</span>
-            <span className="font-extrabold text-accent-primary text-2xl">{progressPercent}%</span>
-          </div>
-          <div className="w-full bg-bg-tertiary rounded-full h-4 mt-auto overflow-hidden">
-            <div 
-              className="h-4 rounded-full transition-all duration-1000 ease-out" 
-              style={{ width: `${progressPercent}%`, background: 'linear-gradient(90deg, var(--accent-secondary), var(--accent-primary))' }}
-            ></div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Upcoming Class Banner */}
-      <div className="flex flex-col gap-4">
-        <h3 className="text-2xl font-bold flex items-center gap-3 text-text-primary tracking-tight">
-          <div className="p-2 bg-bg-secondary rounded-xl border border-bg-tertiary">
-            <Play size={20} className="text-accent-primary" fill="currentColor" /> 
-          </div>
-          Up Next
-        </h3>
-        
-        {nextClass ? (
-          <div className="card shadow-premium hover-lift p-6 md:p-8 rounded-3xl relative overflow-hidden" style={{ borderLeft: `6px solid ${nextClass.color}` }}>
-             {nextClass.isLive && (
-                <div className="absolute top-0 right-0 w-32 h-32 rounded-full blur-3xl opacity-20" style={{ background: nextClass.color, transform: 'translate(30%, -30%)' }} />
-             )}
-             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-               <div>
-                 <div className="flex items-center gap-2 mb-2">
-                   <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: nextClass.color, boxShadow: `0 0 12px ${nextClass.color}` }} className={nextClass.isLive ? 'animate-pulse' : ''} />
-                   <span className="text-sm font-bold uppercase tracking-widest" style={{ color: nextClass.color }}>
-                     {nextClass.statusMessage}
-                   </span>
-                 </div>
-                 <h2 className="text-3xl md:text-4xl font-bold text-text-primary tracking-tight">{nextClass.courseName}</h2>
-               </div>
-               
-               <div className="flex items-center gap-2 text-xl font-bold text-text-secondary bg-bg-primary px-5 py-3 rounded-2xl border border-bg-tertiary">
-                 <Clock size={24} className="text-text-primary" />
-                 {nextClass.startTime} — {nextClass.endTime}
-               </div>
-             </div>
-          </div>
-        ) : (
-          <div className="card shadow-premium p-8 rounded-3xl border-2 border-dashed border-bg-tertiary flex flex-col items-center justify-center text-center gap-2">
-            <div className="p-4 bg-success/10 text-success rounded-full mb-2">
-              <CheckCircle2 size={32} />
-            </div>
-            <h3 className="text-2xl font-bold text-text-primary">No classes left today!</h3>
-            <p className="text-muted">You are all caught up with your schedule.</p>
-          </div>
-        )}
-      </div>
-
-      {/* 5. Today's Timetable */}
-      <div className="flex flex-col gap-4">
-        <h3 className="text-2xl font-bold flex items-center gap-3 text-text-primary tracking-tight">
-          <div className="p-2 bg-bg-secondary rounded-xl border border-bg-tertiary">
-            <BookOpen size={20} className="text-text-secondary" /> 
-          </div>
-          Today's Timetable
-        </h3>
-        
-        {todayClasses.length === 0 ? (
-          <div className="card shadow-sm p-6 rounded-2xl text-center text-muted border border-bg-tertiary">
-            No classes scheduled for today.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {todayClasses.map(cls => {
-              const isDim = cls.status === 'finished';
-              const isBright = cls.status === 'live' || cls.status === 'upcoming';
-              
-              return (
-                <div 
-                  key={cls.id} 
-                  className={`card rounded-2xl p-5 flex flex-col gap-3 transition-all duration-300 ${isBright ? 'shadow-premium hover-lift' : 'shadow-none'}`}
-                  style={{
-                    opacity: isDim ? 0.6 : 1,
-                    background: isBright ? 'var(--bg-secondary)' : 'color-mix(in srgb, var(--bg-primary) 50%, var(--bg-secondary))',
-                    border: isBright ? `1px solid color-mix(in srgb, ${cls.color} 30%, var(--bg-tertiary))` : '1px solid var(--bg-tertiary)',
-                  }}
-                >
-                  <div className="flex justify-between items-start">
-                    <h4 className="font-bold text-lg text-text-primary leading-tight">{cls.courseName}</h4>
-                    <div style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: cls.color }} />
-                  </div>
-                  <div className="flex items-center gap-2 text-sm font-semibold text-text-secondary mt-auto pt-2">
-                    <Clock size={14} />
-                    {cls.startTime} - {cls.endTime}
-                  </div>
+            {nextClass ? (
+              <div>
+                {/* Status badge */}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.6rem' }}>
+                  <div style={{
+                    width: 7, height: 7, borderRadius: '50%',
+                    backgroundColor: nextClass.isLive ? '#4ade80' : nextClass.color,
+                    boxShadow: nextClass.isLive ? '0 0 8px #4ade80' : 'none',
+                  }} className={nextClass.isLive ? 'animate-pulse' : ''} />
+                  <span style={{
+                    fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em',
+                    color: nextClass.isLive ? '#4ade80' : 'rgba(255,255,255,0.5)',
+                  }}>
+                    {nextClass.isLive ? 'Live Now' : nextClass.statusMsg}
+                  </span>
                 </div>
-              );
-            })}
+                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                  {nextClass.courseName}
+                </h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'rgba(255,255,255,0.45)', fontSize: '0.85rem', fontWeight: 600 }}>
+                  <Clock size={14} />
+                  {nextClass.startTime} — {nextClass.endTime}
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                  <CheckCircle2 size={16} style={{ color: '#4ade80' }} />
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4ade80', textTransform: 'uppercase', letterSpacing: '0.08em' }}>All Clear</span>
+                </div>
+                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.4rem', fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>No classes left today</p>
+                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem', marginTop: '0.3rem' }}>Enjoy your free time.</p>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
-      {/* 6. Quick Action Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
-         <Link to="/timer" className="card shadow-premium hover-lift p-8 rounded-3xl group no-underline relative overflow-hidden border border-bg-tertiary bg-bg-secondary">
-           <div className="absolute -right-6 -bottom-6 opacity-5 group-hover:opacity-10 transition-opacity">
-             <Clock size={160} />
-           </div>
-           <div className="relative z-10">
-             <h3 className="text-2xl mb-3 font-bold flex items-center gap-3 text-text-primary">
-               <div className="p-3 bg-accent-primary/10 text-accent-primary rounded-xl group-hover:bg-accent-primary group-hover:text-white transition-all shadow-sm">
-                 <Play size={24} fill="currentColor" />
-               </div>
-               Focus Session
-             </h3>
-             <p className="text-text-secondary font-medium leading-relaxed max-w-[85%] text-lg">Launch the study timer, block distractions, and track your deep work.</p>
-           </div>
-         </Link>
-         
-         <Link to="/tasks" className="card shadow-premium hover-lift p-8 rounded-3xl group no-underline relative overflow-hidden border border-bg-tertiary bg-bg-secondary">
-           <div className="absolute -right-6 -bottom-6 opacity-5 group-hover:opacity-10 transition-opacity">
-             <CheckCircle2 size={160} />
-           </div>
-           <div className="relative z-10">
-             <h3 className="text-2xl mb-3 font-bold flex items-center gap-3 text-text-primary">
-               <div className="p-3 bg-success/10 text-success rounded-xl group-hover:bg-success group-hover:text-white transition-all shadow-sm">
-                 <CheckCircle2 size={24} />
-               </div>
-               Task Backlog
-             </h3>
-             <p className="text-text-secondary font-medium leading-relaxed max-w-[85%] text-lg">Review past incomplete tasks and check off your weekly goals.</p>
-           </div>
-         </Link>
-      </div>
+      {/* ═══════════════════════════════════════════════
+          DATA PANELS — 3 equal columns below hero
+      ═══════════════════════════════════════════════ */}
+      <div className="db-panels">
 
+        {/* Panel 1 — Schedule */}
+        <div className="db-panel">
+          <div className="db-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
+              <span className="db-panel-title">Today's Schedule</span>
+            </div>
+            <Link to="/timetable" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 700, textDecoration: 'none', transition: 'color 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.color = 'var(--accent-primary)'}
+              onMouseLeave={e => e.currentTarget.style.color = 'var(--text-secondary)'}
+            >
+              Manage <ArrowRight size={13} />
+            </Link>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', flex: 1 }}>
+            {todayClasses.length === 0 ? (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', padding: '2rem 1rem', color: 'var(--text-secondary)' }}>
+                <span style={{ fontSize: '1.6rem' }}>🎉</span>
+                <p style={{ fontWeight: 600, fontSize: '0.9rem' }}>No classes today</p>
+              </div>
+            ) : (
+              todayClasses.map(cls => {
+                const done = cls.status === 'finished';
+                return (
+                  <div key={cls.id} style={{
+                    display: 'flex', alignItems: 'center', gap: '0.75rem',
+                    padding: '0.65rem 0.75rem',
+                    borderRadius: 10,
+                    background: done ? 'transparent' : 'var(--bg-primary)',
+                    border: `1px solid ${done ? 'transparent' : `color-mix(in srgb, ${cls.color} 20%, var(--bg-tertiary))`}`,
+                    opacity: done ? 0.45 : 1,
+                    transition: 'all 0.2s',
+                    boxShadow: cls.isLive ? `0 0 0 1px ${cls.color}40, 0 4px 12px ${cls.color}15` : 'none',
+                  }}>
+                    <div style={{
+                      width: 4, alignSelf: 'stretch', borderRadius: 4, flexShrink: 0,
+                      backgroundColor: cls.color,
+                      opacity: done ? 0.4 : 1,
+                    }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {cls.courseName}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500, marginTop: '0.1rem' }}>
+                        {cls.startTime} – {cls.endTime}
+                      </div>
+                    </div>
+                    <div style={{
+                      fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em',
+                      padding: '0.15rem 0.5rem', borderRadius: 999,
+                      color: cls.isLive ? '#fff' : done ? 'var(--text-secondary)' : cls.color,
+                      background: cls.isLive ? '#ef4444' : done ? 'var(--bg-tertiary)' : `color-mix(in srgb, ${cls.color} 12%, transparent)`,
+                      flexShrink: 0,
+                    }}>
+                      {cls.statusMsg}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Panel 2 — Tasks */}
+        <div className="db-panel">
+          <div className="db-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--success)' }} />
+              <span className="db-panel-title">This Week</span>
+            </div>
+            <Link to="/tasks" style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 700, textDecoration: 'none', transition: 'color 0.15s' }}
+              onMouseEnter={e => e.currentTarget.style.color = 'var(--accent-primary)'}
+              onMouseLeave={e => e.currentTarget.style.color = 'var(--text-secondary)'}
+            >
+              View Tasks <ArrowRight size={13} />
+            </Link>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', flex: 1, justifyContent: 'center' }}>
+            {/* Progress ring area */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+              <svg width={80} height={80} viewBox="0 0 80 80" style={{ flexShrink: 0 }}>
+                <circle cx="40" cy="40" r="32" fill="none" stroke="var(--bg-tertiary)" strokeWidth="6" />
+                <circle
+                  cx="40" cy="40" r="32"
+                  fill="none"
+                  stroke="var(--success)"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 32}`}
+                  strokeDashoffset={`${2 * Math.PI * 32 * (1 - progress / 100)}`}
+                  transform="rotate(-90 40 40)"
+                  style={{ transition: 'stroke-dashoffset 1s ease' }}
+                />
+                <text x="40" y="40" textAnchor="middle" dominantBaseline="central"
+                  style={{ fontFamily: "'Outfit', sans-serif", fontSize: 16, fontWeight: 800, fill: 'var(--text-primary)' }}>
+                  {progress}%
+                </text>
+              </svg>
+              <div>
+                <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.35rem' }}>Weekly Progress</p>
+                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
+                  {completed}<span style={{ fontSize: '1rem', color: 'var(--text-secondary)', fontWeight: 600 }}>/{total}</span>
+                </p>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>tasks done</p>
+              </div>
+            </div>
+
+            {/* Divider */}
+            <div style={{ height: 1, background: 'var(--bg-tertiary)' }} />
+
+            {/* Pending & completed */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ padding: '0.9rem', borderRadius: 12, background: 'var(--bg-primary)', border: '1px solid var(--bg-tertiary)', textAlign: 'center' }}>
+                <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: '2rem', fontWeight: 800, color: 'var(--warning)', lineHeight: 1 }}>{pending}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: '0.25rem' }}>Pending</div>
+              </div>
+              <div style={{ padding: '0.9rem', borderRadius: 12, background: 'var(--bg-primary)', border: '1px solid var(--bg-tertiary)', textAlign: 'center' }}>
+                <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: '2rem', fontWeight: 800, color: 'var(--success)', lineHeight: 1 }}>{completed}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: '0.25rem' }}>Done</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Panel 3 — Actions */}
+        <div className="db-panel">
+          <div className="db-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
+              <span className="db-panel-title">Quick Actions</span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', flex: 1, justifyContent: 'center' }}>
+            <Link to="/timer" style={{ textDecoration: 'none' }}>
+              <div className="db-action-card" style={{ '--action-color': 'var(--accent-primary)', '--action-bg': 'rgba(239,1,7,0.08)' }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: 12, flexShrink: 0,
+                  background: 'rgba(239,1,7,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: 'var(--accent-primary)', transition: 'all 0.2s',
+                }}>
+                  <Play size={20} fill="currentColor" />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>Focus Session</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>Start a timed study block</div>
+                </div>
+                <ArrowRight size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+              </div>
+            </Link>
+
+            <Link to="/tasks" style={{ textDecoration: 'none' }}>
+              <div className="db-action-card" style={{ '--action-color': 'var(--success)', '--action-bg': 'rgba(34,197,94,0.08)' }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: 12, flexShrink: 0,
+                  background: 'rgba(34,197,94,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: 'var(--success)', transition: 'all 0.2s',
+                }}>
+                  <CheckCircle2 size={20} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>Weekly Tasks</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>Check off your task list</div>
+                </div>
+                <ArrowRight size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+              </div>
+            </Link>
+
+            <Link to="/analytics" style={{ textDecoration: 'none' }}>
+              <div className="db-action-card" style={{ '--action-color': '#818cf8', '--action-bg': 'rgba(129,140,248,0.08)' }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: 12, flexShrink: 0,
+                  background: 'rgba(129,140,248,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: '#818cf8', transition: 'all 0.2s',
+                }}>
+                  <Zap size={20} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>Analytics</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>View your study insights</div>
+                </div>
+                <ArrowRight size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+              </div>
+            </Link>
+
+            <Link to="/courses" style={{ textDecoration: 'none' }}>
+              <div className="db-action-card" style={{ '--action-color': '#f59e0b', '--action-bg': 'rgba(245,158,11,0.08)' }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: 12, flexShrink: 0,
+                  background: 'rgba(245,158,11,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: '#f59e0b', transition: 'all 0.2s',
+                }}>
+                  <BookOpen size={20} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', marginBottom: '0.15rem' }}>Courses</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>Manage your subjects</div>
+                </div>
+                <ArrowRight size={16} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+              </div>
+            </Link>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
+}
+
+function getTimeOfDay() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Morning';
+  if (h < 17) return 'Afternoon';
+  return 'Evening';
 }
