@@ -5,37 +5,44 @@ import { format, startOfWeek, parse, isAfter, isBefore, differenceInMinutes } fr
 import { Link } from 'react-router-dom';
 import { Clock, BookOpen, AlertCircle, CheckCircle2, Play, ArrowRight, Zap } from 'lucide-react';
 
-const FALLBACK_QUOTES = [
-  { q: "The only way to do great work is to love what you do.", a: "Steve Jobs" },
-  { q: "Believe you can and you're halfway there.", a: "Theodore Roosevelt" },
-  { q: "It always seems impossible until it's done.", a: "Nelson Mandela" },
-  { q: "The secret of getting ahead is getting started.", a: "Mark Twain" },
-  { q: "Learning never exhausts the mind.", a: "Leonardo da Vinci" },
-  { q: "Act as if what you do makes a difference. It does.", a: "William James" },
-  { q: "Success is not final, failure is not fatal: it is the courage to continue that counts.", a: "Winston Churchill" },
-  { q: "An investment in knowledge pays the best interest.", a: "Benjamin Franklin" },
-  { q: "The beautiful thing about learning is that no one can take it away from you.", a: "B.B. King" },
-  { q: "Education is not the filling of a pail, but the lighting of a fire.", a: "W.B. Yeats" },
-  { q: "The more that you read, the more things you will know.", a: "Dr. Seuss" },
-  { q: "Push yourself, because no one else is going to do it for you.", a: "Unknown" },
-  { q: "Great things never come from comfort zones.", a: "Unknown" },
-  { q: "Dream it. Wish it. Do it.", a: "Unknown" },
-  { q: "Don't watch the clock; do what it does. Keep going.", a: "Sam Levenson" },
-  { q: "Success usually comes to those who are too busy to be looking for it.", a: "Henry David Thoreau" },
-  { q: "Hard work beats talent when talent doesn't work hard.", a: "Tim Notke" },
-  { q: "The expert in anything was once a beginner.", a: "Helen Hayes" },
-  { q: "Strive for progress, not perfection.", a: "Unknown" },
-  { q: "Small daily improvements are the key to staggering long-term results.", a: "Unknown" },
+const MORE_QUOTES = [
+  { q: "You are who you are.", a: "Unknown" },
+  { q: "Love yourself, else its homophobic.", a: "Unknown" },
+  { q: "Fail again. And again. And again. Consistency is key.", a: "Unknown" },
+  { q: "Keep on failing. Eventually, you'll run out of ways to do it wrong.", a: "Unknown" },
+  { q: "Dream hard. Sleep even harder.", a: "Unknown" },
+  { q: "Love yourself. Someone has to.", a: "Unknown" },
+  { q: "If at first you don't succeed, redefine what you were trying to achieve.", a: "Unknown" },
+  { q: "You miss 100% of the shots you don't take. You also miss most of the shots you do take.", a: "Unknown" },
+  { q: "Be yourself. Unless you can be Batman. Then be Batman.", a: "Unknown" },
+  { q: "The only person standing between you and your dreams is probably you. Move.", a: "Unknown" },
+  { q: "Don't compare yourself to others. They're probably also pretending to have their life together.", a: "Unknown" },
+  { q: "Success comes to those who wait. Unfortunately, so does nothing.", a: "Unknown" },
+  { q: "Don't love your job, job your love.", a: "Unknown" },
+  { q: "Don't face your fears, fear your face.", a: "Unknown" },
+  { q: "Don't follow your dreams. Dream of being followed.", a: "Unknown" },
+  { q: "One day you'll look back and be proud you didn't quit. Or you'll laugh about how close you came.", a: "Unknown" },
+  { q: "The universe believes in you. It has spent 13.8 billion years preparing this moment. No pressure.", a: "Unknown" },
+  { q: "Let that shit go.", a: "Unknown" },
+  { q: "Be fearless. Except around electrical outlets, traffic, and suspicious short people.", a: "Unknown" },
+  { q: "Never let a bitch ruin your mental health.", a: "Unknown" },
+  { q: "Fake ass chiller I can feel your ambitious nature.", a: "Unknown" },
+  { q: "Godless energy.", a: "Unknown" },
+  { q: "Lock is so hard you feel asexual.", a: "Unknown" },
+  { q: "I love wasting my potential, it's my favourite hobby.", a: "Unknown" },
+  { q: "Cigarettes after regrets.", a: "Unknown" },
+  { q: "Did you consult that DAWG within?", a: "Unknown" },
+  { q: "Get so sexy, let no one hit.", a: "Unknown" },
+  { q: "Oh look, nobody gives a shit.", a: "Unknown" },
+  { q: "Be so sexy that life gets hard.", a: "Unknown" },
+  { q: "Hang in there, it gets worse.", a: "Unknown" },
+  { q: "Learn from the mistakes of the people who take your advice.", a: "Unknown" },
 ];
-
-function randomFallback() {
-  return FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)];
-}
 
 export default function Dashboard() {
   const { currentUser } = useAuth();
   const { courses, timetable, tasks, loading } = useData();
-  const [quote, setQuote] = useState(randomFallback); // show immediately — no flicker
+  const [quote, setQuote] = useState(null);
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const today = new Date();
@@ -48,27 +55,18 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    // Try to fetch a fresh quote in the background with a hard 4-second timeout.
-    // The fallback is already shown, so this is purely a silent upgrade.
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-    async function tryFetchQuote() {
+    async function fetchQuote() {
       try {
-        const r = await fetch('https://zenquotes.io/api/random', { signal: controller.signal });
-        if (r.ok) {
-          const d = await r.json();
-          if (d?.[0]?.q) { setQuote({ q: d[0].q, a: d[0].a }); }
-        }
-      } catch (_) {
-        // Silently fall back — the initial fallback quote is already displayed.
-      } finally {
-        clearTimeout(timeoutId);
-      }
+        const r = await fetch('https://zenquotes.io/api/random');
+        if (r.ok) { const d = await r.json(); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
+      } catch (_) { }
+      try {
+        const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent('https://zenquotes.io/api/random')}`);
+        if (r.ok) { const p = await r.json(); const d = JSON.parse(p.contents); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
+      } catch (_) { }
+      setQuote(FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)]);
     }
-
-    tryFetchQuote();
-    return () => { controller.abort(); clearTimeout(timeoutId); };
+    fetchQuote();
   }, []);
 
   if (loading) {
@@ -127,20 +125,26 @@ export default function Dashboard() {
           HERO — full-width dark accent panel
       ═══════════════════════════════════════════════ */}
       <div className="db-hero" style={{
-        background: 'var(--bg-secondary)',
-        border: '1px solid var(--bg-tertiary)',
+        background: 'var(--accent-primary)',
         borderRadius: 20,
         padding: '0',
         marginBottom: '2rem',
         overflow: 'hidden',
         position: 'relative',
       }}>
-        {/* Decorative accent glow */}
+        {/* Decorative radial glow */}
         <div style={{
           position: 'absolute', top: '-60px', right: '-60px',
           width: 280, height: 280, borderRadius: '50%',
           background: 'var(--accent-primary)',
-          opacity: 0.06, filter: 'blur(60px)',
+          opacity: 0.12, filter: 'blur(60px)',
+          pointerEvents: 'none',
+        }} />
+        <div style={{
+          position: 'absolute', bottom: '-80px', left: '30%',
+          width: 220, height: 220, borderRadius: '50%',
+          background: 'var(--accent-primary)',
+          opacity: 0.07, filter: 'blur(60px)',
           pointerEvents: 'none',
         }} />
 
@@ -148,16 +152,16 @@ export default function Dashboard() {
         <div className="db-hero-body">
           {/* Left — Greeting */}
           <div className="db-hero-greeting">
-            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', marginBottom: '0.4rem' }}>
               {dayName} · {dateStr}
             </p>
-            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1, marginBottom: '0.5rem', letterSpacing: '-0.03em' }}>
+            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 800, color: '#fff', lineHeight: 1.1, marginBottom: '0.5rem', letterSpacing: '-0.03em' }}>
               Good {getTimeOfDay()}!
             </h1>
             {quote && (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontStyle: 'italic', maxWidth: 340, lineHeight: 1.6, marginTop: '0.75rem' }}>
+              <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.55)', fontStyle: 'italic', maxWidth: 340, lineHeight: 1.6, marginTop: '0.75rem' }}>
                 "{quote.q}"
-                <span style={{ display: 'block', marginTop: '0.3rem', fontStyle: 'normal', fontWeight: 700, color: 'var(--text-secondary)', fontSize: '0.72rem', letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.7 }}>
+                <span style={{ display: 'block', marginTop: '0.3rem', fontStyle: 'normal', fontWeight: 700, color: 'rgba(255,255,255,0.35)', fontSize: '0.72rem', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                   — {quote.a}
                 </span>
               </p>
@@ -169,7 +173,7 @@ export default function Dashboard() {
 
           {/* Right — Next class */}
           <div className="db-hero-next">
-            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', marginBottom: '0.75rem' }}>
               Up Next
             </p>
             {nextClass ? (
@@ -183,15 +187,15 @@ export default function Dashboard() {
                   }} className={nextClass.isLive ? 'animate-pulse' : ''} />
                   <span style={{
                     fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em',
-                    color: nextClass.isLive ? 'var(--success)' : 'var(--text-secondary)',
+                    color: nextClass.isLive ? '#4ade80' : 'rgba(255,255,255,0.5)',
                   }}>
                     {nextClass.isLive ? 'Live Now' : nextClass.statusMsg}
                   </span>
                 </div>
-                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.15, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
                   {nextClass.courseName}
                 </h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'rgba(255,255,255,0.45)', fontSize: '0.85rem', fontWeight: 600 }}>
                   <Clock size={14} />
                   {nextClass.startTime} — {nextClass.endTime}
                 </div>
@@ -202,8 +206,8 @@ export default function Dashboard() {
                   <CheckCircle2 size={16} style={{ color: '#4ade80' }} />
                   <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4ade80', textTransform: 'uppercase', letterSpacing: '0.08em' }}>All Clear</span>
                 </div>
-                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>No classes left today</p>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '0.3rem' }}>Enjoy your free time.</p>
+                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.4rem', fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>No classes left today</p>
+                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem', marginTop: '0.3rem' }}>Enjoy your free time.</p>
               </div>
             )}
           </div>
