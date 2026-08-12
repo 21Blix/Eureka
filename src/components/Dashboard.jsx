@@ -14,7 +14,7 @@ const MORE_QUOTES = [
   { q: "Love yourself. Someone has to.", a: "Unknown" },
   { q: "If at first you don't succeed, redefine what you were trying to achieve.", a: "Unknown" },
   { q: "You miss 100% of the shots you don't take. You also miss most of the shots you do take.", a: "Unknown" },
-  { q: "Be yourself. Unless you can be Batman. Then be Batman.", a: "Unknown" },
+  { q: "Be yourself. Unless you can be Batman. Then be Batman.", a: "Batman" },
   { q: "The only person standing between you and your dreams is probably you. Move.", a: "Unknown" },
   { q: "Don't compare yourself to others. They're probably also pretending to have their life together.", a: "Unknown" },
   { q: "Success comes to those who wait. Unfortunately, so does nothing.", a: "Unknown" },
@@ -55,18 +55,7 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    async function fetchQuote() {
-      try {
-        const r = await fetch('https://zenquotes.io/api/random');
-        if (r.ok) { const d = await r.json(); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
-      } catch (_) { }
-      try {
-        const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent('https://zenquotes.io/api/random')}`);
-        if (r.ok) { const p = await r.json(); const d = JSON.parse(p.contents); if (d?.[0]) { setQuote({ q: d[0].q, a: d[0].a }); return; } }
-      } catch (_) { }
-      setQuote(FALLBACK_QUOTES[Math.floor(Math.random() * FALLBACK_QUOTES.length)]);
-    }
-    fetchQuote();
+    setQuote(MORE_QUOTES[Math.floor(Math.random() * MORE_QUOTES.length)]);
   }, []);
 
   if (loading) {
@@ -122,11 +111,12 @@ export default function Dashboard() {
     <div className="animate-fade-in db-shell" style={{ maxWidth: 1100, margin: '0 auto' }}>
 
       {/* ═══════════════════════════════════════════════
-          HERO — full-width dark accent panel
+          HERO — matches db-panel styling
       ═══════════════════════════════════════════════ */}
       <div className="db-hero" style={{
-        background: 'var(--accent-primary)',
-        borderRadius: 20,
+        background: 'var(--bg-secondary)',
+        border: '1px solid var(--bg-tertiary)',
+        borderRadius: 16,
         padding: '0',
         marginBottom: '2rem',
         overflow: 'hidden',
@@ -137,14 +127,14 @@ export default function Dashboard() {
           position: 'absolute', top: '-60px', right: '-60px',
           width: 280, height: 280, borderRadius: '50%',
           background: 'var(--accent-primary)',
-          opacity: 0.12, filter: 'blur(60px)',
+          opacity: 0.05, filter: 'blur(60px)',
           pointerEvents: 'none',
         }} />
         <div style={{
           position: 'absolute', bottom: '-80px', left: '30%',
           width: 220, height: 220, borderRadius: '50%',
           background: 'var(--accent-primary)',
-          opacity: 0.07, filter: 'blur(60px)',
+          opacity: 0.03, filter: 'blur(60px)',
           pointerEvents: 'none',
         }} />
 
@@ -152,16 +142,16 @@ export default function Dashboard() {
         <div className="db-hero-body">
           {/* Left — Greeting */}
           <div className="db-hero-greeting">
-            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', marginBottom: '0.4rem' }}>
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
               {dayName} · {dateStr}
             </p>
-            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 800, color: '#fff', lineHeight: 1.1, marginBottom: '0.5rem', letterSpacing: '-0.03em' }}>
+            <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.8rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1, marginBottom: '0.5rem', letterSpacing: '-0.03em' }}>
               Good {getTimeOfDay()}!
             </h1>
             {quote && (
-              <p style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.55)', fontStyle: 'italic', maxWidth: 340, lineHeight: 1.6, marginTop: '0.75rem' }}>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontStyle: 'italic', maxWidth: 340, lineHeight: 1.6, marginTop: '0.75rem' }}>
                 "{quote.q}"
-                <span style={{ display: 'block', marginTop: '0.3rem', fontStyle: 'normal', fontWeight: 700, color: 'rgba(255,255,255,0.35)', fontSize: '0.72rem', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                <span style={{ display: 'block', marginTop: '0.3rem', fontStyle: 'normal', fontWeight: 700, color: 'var(--text-secondary)', fontSize: '0.72rem', letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.6 }}>
                   — {quote.a}
                 </span>
               </p>
@@ -173,7 +163,7 @@ export default function Dashboard() {
 
           {/* Right — Next class */}
           <div className="db-hero-next">
-            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', marginBottom: '0.75rem' }}>
+            <p style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
               Up Next
             </p>
             {nextClass ? (
@@ -187,15 +177,15 @@ export default function Dashboard() {
                   }} className={nextClass.isLive ? 'animate-pulse' : ''} />
                   <span style={{
                     fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em',
-                    color: nextClass.isLive ? '#4ade80' : 'rgba(255,255,255,0.5)',
+                    color: nextClass.isLive ? '#4ade80' : 'var(--text-secondary)',
                   }}>
                     {nextClass.isLive ? 'Live Now' : nextClass.statusMsg}
                   </span>
                 </div>
-                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
+                <h2 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.15, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
                   {nextClass.courseName}
                 </h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'rgba(255,255,255,0.45)', fontSize: '0.85rem', fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.85rem', fontWeight: 600 }}>
                   <Clock size={14} />
                   {nextClass.startTime} — {nextClass.endTime}
                 </div>
@@ -206,8 +196,8 @@ export default function Dashboard() {
                   <CheckCircle2 size={16} style={{ color: '#4ade80' }} />
                   <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#4ade80', textTransform: 'uppercase', letterSpacing: '0.08em' }}>All Clear</span>
                 </div>
-                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.4rem', fontWeight: 700, color: '#fff', lineHeight: 1.2 }}>No classes left today</p>
-                <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.85rem', marginTop: '0.3rem' }}>Enjoy your free time.</p>
+                <p style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.4rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>No classes left today</p>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '0.3rem' }}>Enjoy your free time.</p>
               </div>
             )}
           </div>
