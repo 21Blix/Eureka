@@ -3,243 +3,93 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#091310">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Temporarily Down</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>Temporarily Unavailable</title>
 
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, Helvetica, Arial, sans-serif;
+      color: #202124;
+      background: #ffffff;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
 
-    :root {
-      --bg: #091310;
-      --green: #91d7bd;
-      --orange: #e9a15a;
-      --muted: #91a39a;
+    * {
+      box-sizing: border-box;
     }
 
     body {
       min-height: 100vh;
       min-height: 100svh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      background:
-        radial-gradient(ellipse at 50% 40%,
-          rgba(37, 92, 69, 0.20), transparent 55%),
-        #091310;
-      color: #f1f3ed;
-      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
     }
 
-    .container {
-      width: min(90%, 520px);
+    main {
+      width: 100%;
+      max-width: 440px;
       text-align: center;
-      padding: 40px 20px;
-      animation: fade-in 1.2s ease both;
     }
 
-    .animation {
-      width: 170px;
-      height: 170px;
-      margin: 0 auto 48px;
-      position: relative;
-      display: grid;
-      place-items: center;
-    }
-
-    .orbit {
-      position: absolute;
-      inset: 5px;
-      border: 1px solid rgba(145, 215, 189, 0.24);
+    .indicator {
+      width: 28px;
+      height: 28px;
+      margin: 0 auto 28px;
+      border: 2px solid #e5e7eb;
+      border-top-color: #555b63;
       border-radius: 50%;
-      animation: rotate 18s linear infinite;
-    }
-
-    .orbit::before {
-      content: "";
-      position: absolute;
-      width: 8px;
-      height: 8px;
-      top: 20px;
-      left: 23px;
-      border-radius: 50%;
-      background: var(--orange);
-      box-shadow: 0 0 16px rgba(233, 161, 90, 0.6);
-    }
-
-    .orbit.inner {
-      inset: 25px;
-      border-style: dashed;
-      border-color: rgba(145, 215, 189, 0.3);
-      animation-duration: 28s;
-      animation-direction: reverse;
-    }
-
-    .orbit.inner::before {
-      width: 5px;
-      height: 5px;
-      top: 18px;
-      left: 20px;
-      background: var(--green);
-      box-shadow: 0 0 12px rgba(145, 215, 189, 0.5);
-    }
-
-    .center {
-      width: 78px;
-      height: 78px;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      background: rgba(145, 215, 189, 0.06);
-      border: 1px solid rgba(145, 215, 189, 0.2);
-      box-shadow: 0 0 45px rgba(71, 155, 117, 0.12);
-    }
-
-    .center svg {
-      width: 35px;
-      height: 35px;
-      color: var(--green);
-      animation: breathe 3s ease-in-out infinite;
-    }
-
-    .status {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      margin-bottom: 25px;
-      color: var(--green);
-      font-size: 10px;
-      font-weight: 500;
-      letter-spacing: 2.5px;
-      text-transform: uppercase;
-    }
-
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--orange);
-      animation: pulse 2s ease-in-out infinite;
+      animation: spin 1s linear infinite;
     }
 
     h1 {
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(42px, 9vw, 66px);
-      font-weight: 400;
-      letter-spacing: -2px;
-      line-height: 1.1;
-    }
-
-    h1 span {
-      display: block;
-      margin-top: 5px;
-      color: var(--green);
-      font-style: italic;
+      margin: 0;
+      font-size: clamp(24px, 5vw, 30px);
+      font-weight: 600;
+      letter-spacing: -0.7px;
+      line-height: 1.3;
     }
 
     p {
-      max-width: 340px;
-      margin: 23px auto 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.9;
+      margin: 14px 0 0;
+      color: #62666d;
+      font-size: 15px;
+      line-height: 1.7;
     }
 
-    .line {
-      width: 42px;
-      height: 1px;
-      margin: 32px auto 0;
-      background: var(--orange);
-      opacity: 0.8;
-      animation: line-grow 1.2s 0.5s ease both;
-    }
-
-    @keyframes rotate {
-      to { transform: rotate(360deg); }
-    }
-
-    @keyframes breathe {
-      0%, 100% { transform: scale(1); opacity: 0.8; }
-      50% { transform: scale(1.1); opacity: 1; }
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
-    }
-
-    @keyframes fade-in {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes line-grow {
-      from { width: 0; }
-      to { width: 42px; }
-    }
-
-    @media (max-width: 480px) {
-      .animation {
-        width: 145px;
-        height: 145px;
-        margin-bottom: 40px;
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
       }
-
-      .center {
-        width: 68px;
-        height: 68px;
-      }
-
-      p { font-size: 13px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
+      .indicator {
+        animation: none;
+        border-top-color: #555b63;
       }
     }
   </style>
 </head>
 
 <body>
-  <main class="container">
-    <div class="animation" aria-hidden="true">
-      <div class="orbit"></div>
-      <div class="orbit inner"></div>
+  <main>
+    <div class="indicator" role="status" aria-label="Maintenance in progress"></div>
 
-      <div class="center">
-        <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.3"
-             stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M12 7v5l3 2"/>
-        </svg>
-      </div>
-    </div>
-
-    <div class="status">
-      <span class="status-dot"></span>
-      Temporarily unavailable
-    </div>
-
-    <h1>
-      Temporarily
-      <span>down.</span>
-    </h1>
+    <h1>Temporarily unavailable</h1>
 
     <p>
-      This website is undergoing maintenance.
-      I'll be back soon.
+      This website is currently undergoing maintenance.
+      Please check back later.
     </p>
-
-    <div class="line"></div>
   </main>
 </body>
 </html>
