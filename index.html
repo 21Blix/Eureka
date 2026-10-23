@@ -1,31 +1,457 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Temporarily Unavailable</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#091310">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="This website is temporarily undergoing maintenance. Something new is taking shape.">
+  <title>Under Maintenance — Raboob</title>
+
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap');
+
+    :root {
+      --bg: #091310;
+      --surface: rgba(20, 39, 32, 0.65);
+      --green: #8bd5bd;
+      --green-dim: #456f60;
+      --orange: #e9a15a;
+      --text: #f0f1e9;
+      --muted: #96a69d;
+      --line: rgba(139, 213, 189, 0.13);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
     body {
       margin: 0;
-      min-height: 100vh;
+      min-height: 100svh;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 15% 20%, rgba(41, 111, 85, .20), transparent 45%),
+        radial-gradient(ellipse at 85% 75%, rgba(202, 119, 49, .10), transparent 38%),
+        linear-gradient(145deg, #091310, #0b1712 55%, #10130e);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .13;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.19'/%3E%3C/svg%3E");
+    }
+
+    a { color: inherit; }
+
+    .topbar {
+      width: min(1120px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: 30px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      animation: appear .8s ease both;
+    }
+
+    .brand {
+      text-decoration: none;
+      font-family: 'Playfair Display', serif;
+      font-size: 1.55rem;
+      letter-spacing: -.7px;
+    }
+
+    .brand span { color: var(--green); }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font: 10px 'DM Mono', monospace;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      color: var(--green);
+      border: 1px solid var(--line);
+      background: rgba(139, 213, 189, .035);
+      padding: 10px 13px;
+      border-radius: 3px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 0 0 12px rgba(233, 161, 90, .7);
+      animation: pulse 2s infinite;
+    }
+
+    main {
+      flex: 1;
+      width: min(1120px, calc(100% - 48px));
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      align-items: center;
+      gap: 60px;
+      padding: 80px 0 90px;
+    }
+
+    .content { animation: rise .9s .1s ease both; }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--green);
+      font: 10px 'DM Mono', monospace;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      margin-bottom: 28px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 30px;
+      height: 1px;
+      background: var(--orange);
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-weight: 500;
+      font-size: clamp(3.2rem, 7vw, 6.4rem);
+      letter-spacing: -3.5px;
+      line-height: .99;
+      margin: 0;
+    }
+
+    h1 em {
+      color: var(--green);
+      font-weight: 500;
+    }
+
+    .description {
+      max-width: 410px;
+      margin: 30px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.95;
+    }
+
+    .divider {
+      height: 1px;
+      width: 100%;
+      max-width: 390px;
+      margin: 32px 0 24px;
+      background: linear-gradient(90deg, var(--green-dim), transparent);
+    }
+
+    .note {
+      display: flex;
+      align-items: flex-start;
+      gap: 13px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .note svg {
+      flex-shrink: 0;
+      margin-top: 3px;
+      color: var(--orange);
+    }
+
+    .note strong {
+      display: block;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .art {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      justify-self: end;
+      aspect-ratio: 1;
       display: grid;
       place-items: center;
-      background: #101810;
-      color: #f5f5f5;
-      font-family: system-ui, sans-serif;
-      text-align: center;
+      animation: appear 1.2s .25s ease both;
     }
-    main { padding: 2rem; }
-    h1 { color: #f39a38; }
+
+    .orbit {
+      position: absolute;
+      width: 86%;
+      height: 86%;
+      border: 1px solid rgba(139, 213, 189, .15);
+      border-radius: 50%;
+      animation: rotate 36s linear infinite;
+    }
+
+    .orbit::before, .orbit::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+    }
+
+    .orbit::before {
+      width: 8px;
+      height: 8px;
+      background: var(--orange);
+      top: 13%;
+      left: 14%;
+      box-shadow: 0 0 22px rgba(233, 161, 90, .5);
+    }
+
+    .orbit::after {
+      width: 5px;
+      height: 5px;
+      background: var(--green);
+      bottom: 12%;
+      right: 7%;
+    }
+
+    .orbit.two {
+      width: 65%;
+      height: 65%;
+      border-style: dashed;
+      border-color: rgba(139, 213, 189, .20);
+      animation-direction: reverse;
+      animation-duration: 48s;
+    }
+
+    .orbit.two::before {
+      width: 5px;
+      height: 5px;
+      top: 20%;
+      left: 3%;
+      background: var(--green);
+    }
+
+    .orbit.two::after {
+      display: none;
+    }
+
+    .core {
+      width: 49%;
+      height: 49%;
+      display: grid;
+      place-items: center;
+      position: relative;
+      border-radius: 50%;
+      border: 1px solid rgba(139, 213, 189, .18);
+      background: radial-gradient(circle at 38% 30%, #203f32, #0c1b14 72%);
+      box-shadow:
+        0 0 100px rgba(73, 157, 121, .09),
+        inset 0 0 35px rgba(139, 213, 189, .045);
+    }
+
+    .core svg {
+      width: 44%;
+      height: 44%;
+      color: var(--green);
+      filter: drop-shadow(0 0 18px rgba(139, 213, 189, .18));
+    }
+
+    .orbit-label {
+      position: absolute;
+      bottom: 7%;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      color: var(--green-dim);
+      font: 9px 'DM Mono', monospace;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+    }
+
+    footer {
+      width: min(1120px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: 22px 0 27px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      color: #718279;
+      font: 10px 'DM Mono', monospace;
+      letter-spacing: .5px;
+      animation: appear 1s .35s ease both;
+    }
+
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .footer-right svg { color: var(--orange); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .4; }
+    }
+
+    @keyframes rotate {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(22px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes appear {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @media (max-width: 760px) {
+      .topbar, main, footer {
+        width: calc(100% - 40px);
+      }
+
+      .topbar { padding: 23px 0; }
+      .brand { font-size: 1.35rem; }
+      .status { font-size: 8px; padding: 9px; letter-spacing: .7px; }
+
+      main {
+        grid-template-columns: 1fr;
+        gap: 35px;
+        padding: 72px 0 60px;
+      }
+
+      h1 {
+        font-size: clamp(3.5rem, 15vw, 5.6rem);
+        letter-spacing: -2.5px;
+      }
+
+      .description { font-size: 14px; }
+      .art { width: min(100%, 320px); justify-self: center; }
+      .orbit-label { bottom: 2%; }
+
+      footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 20px 0 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
+
 <body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Raboob homepage">
+      raboob<span>.</span>
+    </a>
+
+    <div class="status">
+      <span class="status-dot"></span>
+      Temporarily offline
+    </div>
+  </header>
+
   <main>
-    <h1>Temporarily unavailable</h1>
-    <p>This website is undergoing maintenance.</p>
-    <p>Please check back soon.</p>
+    <section class="content">
+      <div class="eyebrow">A little pause</div>
+
+      <h1>Something<br>is <em>in the</em><br><em>making.</em></h1>
+
+      <p class="description">
+        Good things deserve a little time. I'm taking this space
+        offline for some maintenance, a few quiet improvements,
+        and a fresh start.
+      </p>
+
+      <div class="divider"></div>
+
+      <div class="note">
+        <svg width="17" height="17" viewBox="0 0 24 24"
+             fill="none" stroke="currentColor" stroke-width="1.5"
+             stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 6v6l4 2"/>
+        </svg>
+
+        <div>
+          <strong>Back soon, hopefully.</strong>
+          Thank you for your patience. In the meantime,
+          take a breath, look around, and stay curious.
+        </div>
+      </div>
+    </section>
+
+    <div class="art" aria-hidden="true">
+      <div class="orbit"></div>
+      <div class="orbit two"></div>
+
+      <div class="core">
+        <svg viewBox="0 0 100 100" fill="none"
+             stroke="currentColor" stroke-width="1.15"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="50" cy="50" r="34" opacity=".35"/>
+          <circle cx="50" cy="50" r="25" opacity=".55"/>
+          <path d="M50 16V84M16 50H84" opacity=".25"/>
+          <ellipse cx="50" cy="50" rx="13" ry="34"/>
+          <ellipse cx="50" cy="50" rx="34" ry="13"/>
+          <circle cx="50" cy="50" r="4" fill="currentColor" stroke="none"/>
+          <path d="M65 26l5-5m-5 5h-5m5 0v-5"
+                stroke="#e9a15a" stroke-width="1.6"/>
+        </svg>
+      </div>
+
+      <div class="orbit-label">Under construction · 001</div>
+    </div>
   </main>
+
+  <footer>
+    <span>© <span id="year">2026</span> Raboob Rahma</span>
+
+    <div class="footer-right">
+      <svg width="13" height="13" viewBox="0 0 24 24"
+           fill="none" stroke="currentColor" stroke-width="1.5"
+           stroke-linecap="round" stroke-linejoin="round"
+           aria-hidden="true">
+        <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3z"/>
+      </svg>
+      <span>MADE WITH CURIOSITY</span>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent =
+      new Date().getFullYear();
+  </script>
 </body>
 </html>
-```
