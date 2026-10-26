@@ -1,95 +1,21 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#ffffff">
-  <title>Temporarily Unavailable</title>
-
-  <style>
-    :root {
-      color-scheme: light;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
-        Roboto, Helvetica, Arial, sans-serif;
-      color: #202124;
-      background: #ffffff;
-      font-synthesis: none;
-      text-rendering: optimizeLegibility;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      min-height: 100vh;
-      min-height: 100svh;
-      margin: 0;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-    }
-
-    main {
-      width: 100%;
-      max-width: 440px;
-      text-align: center;
-    }
-
-    .indicator {
-      width: 28px;
-      height: 28px;
-      margin: 0 auto 28px;
-      border: 2px solid #e5e7eb;
-      border-top-color: #555b63;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(24px, 5vw, 30px);
-      font-weight: 600;
-      letter-spacing: -0.7px;
-      line-height: 1.3;
-    }
-
-    p {
-      margin: 14px 0 0;
-      color: #62666d;
-      font-size: 15px;
-      line-height: 1.7;
-    }
-
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .indicator {
-        animation: none;
-        border-top-color: #555b63;
-      }
-    }
-  </style>
-</head>
-
-<body>
-  <main>
-    <div class="indicator" role="status" aria-label="Maintenance in progress"></div>
-
-    <h1>Temporarily unavailable</h1>
-
-    <p>
-      This website is currently undergoing maintenance.
-      Please check back later.
-    </p>
-  </main>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eureka</title>
+    <script>
+      (function() {
+        const theme = localStorage.getItem('eureka-theme') || 'light';
+        if (theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx?v=1722605051"></script>
+  </body>
 </html>
