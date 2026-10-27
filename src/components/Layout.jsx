@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTimer } from '../context/TimerContext';
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 // ── Nav guard modal ──────────────────────────────────────────────────────────
-function NavGuardModal({ targetPath, onConfirm, onCancel, courseName, timeDisplay }) {
+function NavGuardModal({ targetPath: _targetPath, onConfirm, onCancel, courseName, timeDisplay }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 1000,
@@ -271,47 +271,61 @@ export default function Layout() {
       )}
 
       {/* Mobile Header */}
-      <div className="mobile-header">
+      <header className="mobile-header">
         <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
-            <BookOpen size={16} color="white" />
+          <div className="sidebar-logo-icon" aria-hidden="true">
+            <BookOpen size={16} color="white" strokeWidth={2.2} />
           </div>
-          <h2 className="text-2xl m-0 text-text-primary font-bold tracking-tighter">Eureka</h2>
+          <span className="sidebar-brand-wordmark" style={{ fontSize: '1.25rem' }}>Eureka</span>
         </div>
-        <div className="flex gap-2">
-          <button className="btn-icon" onClick={toggleTheme}>
-            {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
+          >
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
-          <button className="btn-icon" onClick={() => setIsSidebarOpen(true)}>
-            <Menu size={24} />
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={() => setIsSidebarOpen(true)}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={22} />
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Mobile Sidebar Overlay */}
       <div
         className={`sidebar-overlay ${isSidebarOpen ? 'open' : ''}`}
         onClick={() => setIsSidebarOpen(false)}
+        aria-hidden="true"
       />
 
-      <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`}>
-        <div className="flex items-center justify-between mb-10 px-2">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-9 h-9 rounded-xl shadow-sm" style={{ background: 'linear-gradient(135deg, var(--accent-primary), var(--accent-secondary))' }}>
-              <BookOpen size={18} color="white" />
+      <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`} aria-label="Main navigation sidebar">
+        {/* Brand header */}
+        <div className="sidebar-brand-header">
+          <div className="sidebar-brand-link">
+            <div className="sidebar-logo-icon" aria-hidden="true">
+              <BookOpen size={17} color="white" strokeWidth={2.2} />
             </div>
-            <h2 className="text-2xl m-0 text-text-primary font-bold tracking-tighter">Eureka</h2>
+            <span className="sidebar-brand-wordmark">Eureka</span>
           </div>
           <button
-            className="btn-icon"
+            type="button"
+            className="sidebar-close-btn"
             onClick={() => setIsSidebarOpen(false)}
-            style={{ display: window.innerWidth <= 768 ? 'block' : 'none' }}
+            aria-label="Close navigation menu"
           >
-            <X size={24} />
+            <X size={18} />
           </button>
         </div>
 
-        <nav className="flex flex-col gap-2 flex-1">
+        {/* Main navigation */}
+        <nav className="sidebar-nav" aria-label="Main navigation">
           {navItems.map((item) => (
             <NavLink
               key={item.name}
@@ -321,25 +335,14 @@ export default function Layout() {
                 if (!guardTarget) setIsSidebarOpen(false);
               }}
               className={({ isActive }) =>
-                `flex items-center gap-4 px-4 py-3 transition-all rounded-lg my-0.5 ${
-                  isActive
-                    ? 'text-text-primary bg-bg-tertiary/50 shadow-sm'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-bg-tertiary/20'
-                }`
+                `sidebar-nav-item ${isActive ? 'active' : ''}`
               }
-              style={{ fontFamily: "'Outfit', sans-serif", fontSize: '1.05rem', fontWeight: 600 }}
             >
-              <item.icon size={18} />
-              {item.name}
+              <item.icon size={20} strokeWidth={2} className="sidebar-nav-icon" />
+              <span className="sidebar-nav-label">{item.name}</span>
               {/* Live indicator on Study Timer nav item */}
               {item.path === '/timer' && sessionRunning && (
-                <span style={{
-                  marginLeft: 'auto', fontSize: '0.65rem', fontWeight: 700,
-                  color: isActive ? 'var(--danger)' : 'var(--success)',
-                  background: isActive ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)',
-                  padding: '0.15rem 0.5rem', borderRadius: 999,
-                  fontFamily: "'Inter', sans-serif", letterSpacing: '0.02em'
-                }}>
+                <span className={`sidebar-timer-badge ${isActive ? 'live' : 'paused'}`}>
                   {isActive ? '● LIVE' : 'PAUSED'}
                 </span>
               )}
@@ -347,43 +350,44 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="mt-auto pt-4 border-t border-bg-tertiary flex flex-col">
-          <div className="mx-2 my-2 p-4 rounded-xl bg-bg-primary/50 border border-bg-tertiary flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Account</span>
-              <span className="text-sm font-semibold text-text-primary truncate" title={currentUser?.email}>
-                {currentUser?.email}
-              </span>
-            </div>
-            
-            <div className="flex items-center gap-2">
-              <button
-                onClick={toggleTheme}
-                className="sidebar-btn"
-                title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
-              >
-                {theme === 'light' ? (
-                  <>
-                    <Moon size={14} className="text-text-secondary" />
-                    <span>Dark</span>
-                  </>
-                ) : (
-                  <>
-                    <Sun size={14} className="animate-spin-slow" style={{ color: 'var(--warning)' }} />
-                    <span>Light</span>
-                  </>
-                )}
-              </button>
+        {/* Account section */}
+        <div className="sidebar-account">
+          <span className="sidebar-account-label">ACCOUNT</span>
+          <span className="sidebar-account-email" title={currentUser?.email || ''}>
+            {currentUser?.email || 'user@example.com'}
+          </span>
+          
+          <div className="sidebar-account-actions">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="sidebar-btn"
+              title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
+              aria-label={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon size={15} strokeWidth={2} className="sidebar-btn-icon" />
+                  <span>Dark</span>
+                </>
+              ) : (
+                <>
+                  <Sun size={15} strokeWidth={2} className="sidebar-btn-icon" />
+                  <span>Light</span>
+                </>
+              )}
+            </button>
 
-              <button
-                onClick={handleLogout}
-                className="sidebar-btn-danger"
-                title="Sign Out"
-              >
-                <LogOut size={14} />
-                <span>Sign Out</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="sidebar-btn sidebar-btn-logout"
+              title="Sign Out"
+              aria-label="Sign Out"
+            >
+              <LogOut size={15} strokeWidth={2} className="sidebar-btn-icon" />
+              <span>Sign Out</span>
+            </button>
           </div>
         </div>
       </aside>
