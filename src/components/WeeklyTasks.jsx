@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { studyWeek } from '../context/retry-safe';
 import { useData } from '../context/DataContext';
-import { format, startOfWeek, endOfWeek, parseISO } from 'date-fns';
+import { format, endOfWeek, parseISO } from 'date-fns';
 import { CheckCircle2, Circle, BookOpen, PenLine, Plus, Sparkles, AlertCircle, Trash2, Eye, EyeOff } from 'lucide-react';
 
 export default function WeeklyTasks() {
@@ -10,8 +11,7 @@ export default function WeeklyTasks() {
   const [customTaskName, setCustomTaskName] = useState('');
   const [showBacklog, setShowBacklog] = useState(true);
 
-  const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-  const currentStartStr = currentStart.toISOString();
+  const currentStartStr = studyWeek();
   const [selectedWeek, setSelectedWeek] = useState(currentStartStr);
 
   useEffect(() => { setSelectedWeek(currentStartStr); }, [currentStartStr]);

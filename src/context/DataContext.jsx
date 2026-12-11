@@ -1,9 +1,9 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { db } from '../firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, runTransaction, Timestamp } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import { createSessionHistory, changedFields } from './data-cache';
-import { startOfWeek, addWeeks, parseISO } from 'date-fns';
+import { studyWeek, legacyWeek, latestTasks, reconcileCourse, createOnce } from './retry-safe';
 
 const DataContext = createContext();
 
@@ -22,6 +22,7 @@ function AccountData({ currentUser, children }) {
   const [tasks, setTasks] = useState([]);
   const [studySessions, setStudySessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const needsReconciliation = useRef(false);
   const [history] = useState(() => createSessionHistory(async () => {
     const sessionsQuery = query(collection(db, 'study_sessions'), where('userId', '==', currentUser.uid));
     const snapshot = await getDocs(sessionsQuery);
@@ -64,7 +65,8 @@ function AccountData({ currentUser, children }) {
 
       const tasksData = [];
       tasksSnap.forEach(d => {
-        tasksData.push({ id: d.id, ...d.data() });
+        const data = d.data();
+        tasksData.push({ ...data, id: d.id, weekStart: legacyWeek(data.weekStart) });
       });
 
       setCourses(coursesData);
@@ -72,8 +74,14 @@ function AccountData({ currentUser, children }) {
       setTasks(tasksData);
 
       // Now auto-generate tasks for the current week if needed
-      await autoGenerateCurrentTasks(uid, coursesData, tasksData);
+      if (tasksSnap.metadata.fromCache || coursesSnap.metadata.fromCache) {
+        needsReconciliation.current = true;
+      } else {
+        needsReconciliation.current = false;
+        await autoGenerateCurrentTasks(uid, coursesData, tasksData);
+      }
     } catch (err) {
+      needsReconciliation.current = true;
       console.error('Error fetching data:', err);
     } finally {
       setLoading(false);
@@ -82,80 +90,31 @@ function AccountData({ currentUser, children }) {
 
   useEffect(() => {
     fetchData();
+    const reconnect = () => { if (needsReconciliation.current) fetchData(); };
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
   }, [currentUser]);
 
-  // Helper: auto-generate current tasks based on course propagation
   const autoGenerateCurrentTasks = async (uid, coursesList, currentTasksList) => {
-    const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-    const currentStartStr = currentStart.toISOString();
-
-    const coursesToGenerate = coursesList.filter(c => c.generateTasks !== false);
-    const newTasksPromises = [];
-    const addedLocalTasks = [];
-
-    for (const course of coursesToGenerate) {
-      // Find all tasks for this course
-      const courseTasks = currentTasksList.filter(t => t.courseId === course.id);
-      
-      if (courseTasks.length === 0) {
-        // No task has ever been generated for this course. Generate for the current week.
-        const taskData = {
-          userId: uid,
-          courseId: course.id,
-          courseName: course.name,
-          weekStart: currentStartStr,
-          completed: false,
-          topicStudied: false,
-          writtenToNotebook: false,
-          notes: '',
-          createdAt: Timestamp.now()
-        };
-        newTasksPromises.push(
-          addDoc(collection(db, 'tasks'), taskData).then(docRef => {
-            addedLocalTasks.push({ id: docRef.id, ...taskData });
-          })
-        );
-      } else {
-        // Find the latest task by weekStart date
-        const sorted = [...courseTasks].sort((a, b) => new Date(b.weekStart) - new Date(a.weekStart));
-        const latestTask = sorted[0];
-
-        // If the latest task is completed
-        if (latestTask.completed) {
-          const latestWeekStart = new Date(latestTask.weekStart);
-          const nextWeekStart = addWeeks(latestWeekStart, 1);
-          const nextWeekStartStr = nextWeekStart.toISOString();
-
-          // We only auto-propagate up to the current week
-          if (nextWeekStart <= currentStart) {
-            const hasNextWeek = courseTasks.some(t => t.weekStart === nextWeekStartStr);
-            if (!hasNextWeek) {
-              const taskData = {
-                userId: uid,
-                courseId: course.id,
-                courseName: course.name,
-                weekStart: nextWeekStartStr,
-                completed: false,
-                topicStudied: false,
-                writtenToNotebook: false,
-                notes: '',
-                createdAt: Timestamp.now()
-              };
-              newTasksPromises.push(
-                addDoc(collection(db, 'tasks'), taskData).then(docRef => {
-                  addedLocalTasks.push({ id: docRef.id, ...taskData });
-                })
-              );
-            }
-          }
-        }
+    const latest = latestTasks(currentTasksList);
+    const today = studyWeek();
+    await Promise.all(coursesList.map(async course => {
+      const last = latest.get(course.id);
+      if (course.generateTasks === false) return;
+      if (last && last.id === course.latestTaskId && (!last.completed || last.weekStart >= today)) return;
+      try {
+        const task = await runTransaction(db, tx => reconcileCourse(tx, {
+          courseRef: doc(db, 'courses', course.id), courseId: course.id,
+          taskRef: id => doc(db, 'tasks', id), uid, today, now: Timestamp.now(), latest: last,
+        }));
+        if (!task) return;
+        setTasks(prev => prev.some(t => t.id === task.id) ? prev : [...prev, task]);
+        setCourses(prev => prev.map(c => c.id === course.id ? { ...c, latestTaskId: task.id } : c));
+      } catch (error) {
+        needsReconciliation.current = true;
+        console.error('Could not reconcile weekly task:', error);
       }
-    }
-
-    if (newTasksPromises.length > 0) {
-      await Promise.all(newTasksPromises);
-      setTasks(prev => [...prev, ...addedLocalTasks]);
-    }
+    }));
   };
 
   // ─── COURSES CRUD ───────────────────────────────────────────
@@ -175,7 +134,7 @@ function AccountData({ currentUser, children }) {
     });
 
     // Run task generation for the new course immediately
-    await autoGenerateCurrentTasks(currentUser.uid, [...courses, newCourseObj], tasks);
+    await autoGenerateCurrentTasks(currentUser.uid, [newCourseObj], []);
     return newCourseObj;
   };
 
@@ -184,6 +143,10 @@ function AccountData({ currentUser, children }) {
     if (Object.keys(changes).length === 0) return;
     await updateDoc(doc(db, 'courses', courseId), changes);
     setCourses(prev => prev.map(c => c.id === courseId ? { ...c, ...changes } : c));
+    if (changes.generateTasks === true) {
+      const course = courses.find(c => c.id === courseId);
+      if (course) await autoGenerateCurrentTasks(currentUser.uid, [{ ...course, ...changes }], tasks);
+    }
   };
 
   const deleteCourse = async (courseId) => {
@@ -223,11 +186,10 @@ function AccountData({ currentUser, children }) {
 
   // ─── TASKS CRUD ───────────────────────────────────────────────
   const addCustomTask = async (courseName) => {
-    const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 });
     const docData = {
       userId: currentUser.uid,
       courseName: courseName,
-      weekStart: currentStart.toISOString(),
+      weekStart: studyWeek(),
       completed: false,
       topicStudied: false,
       writtenToNotebook: false,
@@ -244,74 +206,46 @@ function AccountData({ currentUser, children }) {
   const updateTask = async (taskId, updateData) => {
     await updateDoc(doc(db, 'tasks', taskId), updateData);
     
-    let updatedTask = null;
-    // We update local state tasks
-    setTasks(prev => {
-      const newTasks = prev.map(t => {
-        if (t.id === taskId) {
-          updatedTask = { ...t, ...updateData };
-          return updatedTask;
-        }
-        return t;
-      });
-
-      // Trigger week propagation check asynchronously after updating
-      if (updatedTask && updatedTask.completed && !updatedTask.isCustom) {
-        const courseTasks = newTasks.filter(t => t.courseId === updatedTask.courseId);
-        const sorted = [...courseTasks].sort((a, b) => new Date(b.weekStart) - new Date(a.weekStart));
-        
-        // If the updated task is the latest week task, check if we need to generate next week
-        if (sorted[0] && sorted[0].id === taskId) {
-          const latestWeekStart = new Date(updatedTask.weekStart);
-          const nextWeekStart = addWeeks(latestWeekStart, 1);
-          const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 });
-
-          if (nextWeekStart <= currentStart) {
-            const nextWeekStartStr = nextWeekStart.toISOString();
-            const hasNextWeek = courseTasks.some(t => t.weekStart === nextWeekStartStr);
-            if (!hasNextWeek) {
-              const newDocData = {
-                userId: currentUser.uid,
-                courseId: updatedTask.courseId,
-                courseName: updatedTask.courseName,
-                weekStart: nextWeekStartStr,
-                completed: false,
-                topicStudied: false,
-                writtenToNotebook: false,
-                notes: '',
-                createdAt: Timestamp.now()
-              };
-              
-              // We run addDoc asynchronously and append to state
-              addDoc(collection(db, 'tasks'), newDocData).then(docRef => {
-                setTasks(currentTasks => [...currentTasks, { id: docRef.id, ...newDocData }]);
-              }).catch(err => {
-                console.error("Error creating next week task:", err);
-              });
-            }
-          }
-        }
-      }
-
-      return newTasks;
-    });
+    const applyUpdate = list => list.map(t => t.id === taskId ? { ...t, ...updateData } : t);
+    setTasks(applyUpdate);
+    const original = tasks.find(t => t.id === taskId);
+    if (!original || original.completed || original.isCustom || updateData.completed !== true) return;
+    if (latestTasks(tasks).get(original.courseId)?.id !== taskId) return;
+    const course = courses.find(c => c.id === original.courseId);
+    if (course) await autoGenerateCurrentTasks(currentUser.uid, [course], applyUpdate(tasks));
   };
 
   const deleteTask = async (taskId) => {
-    await deleteDoc(doc(db, 'tasks', taskId));
+    const task = tasks.find(t => t.id === taskId);
+    const target = doc(db, 'tasks', taskId);
+    if (!task?.courseId || task.isCustom) {
+      await deleteDoc(target);
+    } else {
+      const courseRef = doc(db, 'courses', task.courseId);
+      const remaining = latestTasks(tasks.filter(t => t.id !== taskId)).get(task.courseId);
+      const latestTaskId = await runTransaction(db, async tx => {
+        const course = await tx.get(courseRef);
+        let latestId = course.data()?.latestTaskId ?? null;
+        if (course.exists() && course.data().latestTaskId === taskId) {
+          const prior = remaining && await tx.get(doc(db, 'tasks', remaining.id));
+          latestId = prior?.exists() ? remaining.id : null;
+          tx.update(courseRef, { latestTaskId: latestId });
+        }
+        tx.delete(target);
+        return latestId;
+      });
+      setCourses(prev => prev.map(c => c.id === task.courseId ? { ...c, latestTaskId } : c));
+    }
     setTasks(prev => prev.filter(t => t.id !== taskId));
   };
 
-  // ─── STUDY SESSIONS CRUD ─────────────────────────────────────
-  const addStudySession = async (sessionFields) => {
-    const docData = {
-      ...sessionFields,
-      createdAt: Timestamp.now()
-    };
-    const docRef = await addDoc(collection(db, 'study_sessions'), docData);
-    const newSession = { id: docRef.id, ...docData };
-    history.add(newSession);
-    return newSession;
+  const addStudySession = async (sessionId, sessionFields) => {
+    const ref = doc(db, 'study_sessions', sessionId);
+    const fields = { ...sessionFields, userId: currentUser.uid, createdAt: Timestamp.now() };
+    const saved = await runTransaction(db, tx => createOnce(tx, ref, fields));
+    const session = { ...saved, id: sessionId };
+    history.add(session);
+    return session;
   };
 
   // WIPE DATA

@@ -1,32 +1,32 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { useAuth } from './AuthContext';
 import { useData } from './DataContext';
 
 const TimerContext = createContext(null);
 
 const LS_KEY = 'eureka-timer-state';
 
-function loadFromStorage() {
+function newSessionId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+}
+
+function loadFromStorage(key) {
+  if (!key) return null;
   try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
+    return JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(LS_KEY));
   } catch {
     return null;
   }
 }
 
-function saveToStorage(state) {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(state));
-  } catch { /* ignore */ }
-}
-
-function clearStorage() {
-  localStorage.removeItem(LS_KEY);
-}
-
 export function TimerProvider({ children }) {
-  const saved = loadFromStorage();
+  const { currentUser } = useAuth();
+  const storageKey = currentUser ? LS_KEY + ':' + currentUser.uid : null;
+  const [saved] = useState(() => loadFromStorage(storageKey));
+  const [sessionId, setSessionId] = useState(() => saved?.sessionId ?? newSessionId());
+  const saving = useRef(null);
   const { addStudySession } = useData();
 
   // accumulatedSeconds = total seconds before current run segment
@@ -76,12 +76,18 @@ export function TimerProvider({ children }) {
 
   // ── Persist to localStorage whenever relevant state changes ──────────────
   useEffect(() => {
-    if (accumulatedSeconds > 0 || isActive || goalMinutes !== 0) {
-      saveToStorage({ accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes });
-    } else {
-      clearStorage();
-    }
-  }, [accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes]);
+    if (!storageKey) return;
+    try {
+      if (accumulatedSeconds > 0 || isActive || goalMinutes !== 0) {
+        const draft = { sessionId, accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes };
+        localStorage.setItem(storageKey, JSON.stringify(draft));
+        if (saved && !saved.sessionId) localStorage.removeItem(LS_KEY);
+      } else {
+        const stored = JSON.parse(localStorage.getItem(storageKey));
+        if (stored?.sessionId === sessionId) localStorage.removeItem(storageKey);
+      }
+    } catch { /* Timer remains available in memory when storage is unavailable. */ }
+  }, [storageKey, sessionId, saved, accumulatedSeconds, isActive, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes]);
 
   // ── beforeunload warning ──────────────────────────────────────────────────
   useEffect(() => {
@@ -98,7 +104,7 @@ export function TimerProvider({ children }) {
 
   // ── Controls ──────────────────────────────────────────────────────────────
   function startTimer() {
-    setStartTimestamp(Date.now());
+    if (!saving.current) setStartTimestamp(Date.now());
   }
 
   // Set goal in minutes
@@ -115,15 +121,21 @@ export function TimerProvider({ children }) {
   }
 
   function resetTimer() {
+    if (saving.current) return;
     clearInterval(tickRef.current);
     setStartTimestamp(null);
     setAccumulatedSeconds(0);
     setDisplaySeconds(0);
     setGoalMinutes(0);
-    clearStorage();
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey));
+      if (stored?.sessionId === sessionId) localStorage.removeItem(storageKey);
+    } catch { /* Storage is optional. */ }
+    setSessionId(newSessionId());
   }
 
-  async function saveSession(userId) {
+  async function saveSession() {
+    if (saving.current) return saving.current;
     const totalSeconds = getElapsed();
     if (totalSeconds < 60) {
       return { ok: false, reason: 'too_short' };
@@ -131,19 +143,19 @@ export function TimerProvider({ children }) {
     if (!selectedCourse) {
       return { ok: false, reason: 'no_course' };
     }
-    try {
-      await addStudySession({
-        userId,
-        courseName: selectedCourse,
-        durationSeconds: totalSeconds,
-        date: new Date().toISOString()
-      });
+    const id = encodeURIComponent(currentUser.uid) + ':' + sessionId;
+    saving.current = addStudySession(id, {
+      courseName: selectedCourse, durationSeconds: totalSeconds, date: new Date().toISOString(),
+    }).then(session => {
+      saving.current = null;
       resetTimer();
-      return { ok: true, totalSeconds, courseName: selectedCourse };
-    } catch (err) {
-      console.error('Error saving session:', err);
+      return { ok: true, totalSeconds: session.durationSeconds, courseName: session.courseName };
+    }).catch(error => {
+      saving.current = null;
+      console.error('Error saving session:', error);
       return { ok: false, reason: 'error' };
-    }
+    });
+    return saving.current;
   }
 
   function setCourse(name, color) {

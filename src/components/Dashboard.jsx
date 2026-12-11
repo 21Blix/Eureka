@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { studyWeek } from '../context/retry-safe';
 import { useData } from '../context/DataContext';
-import { format, startOfWeek, parse, isAfter, isBefore, differenceInMinutes } from 'date-fns';
+import { format, parse, isAfter, isBefore, differenceInMinutes } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { Clock, BookOpen, AlertCircle, CheckCircle2, Play, ArrowRight, Zap } from 'lucide-react';
 
@@ -116,7 +117,7 @@ export default function Dashboard() {
   const nextClass = todayClasses.find(c => c.status === 'live' || c.status === 'upcoming');
 
   // — Tasks —
-  const currentStart = startOfWeek(new Date(), { weekStartsOn: 1 }).toISOString();
+  const currentStart = studyWeek();
   const weekTasks = tasks.filter(t => t.weekStart === currentStart);
   const pending = weekTasks.filter(t => !t.completed).length;
   const completed = weekTasks.filter(t => t.completed).length;

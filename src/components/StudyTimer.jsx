@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
 import { useTimer } from '../context/TimerContext';
 import { useData } from '../context/DataContext';
 import { Play, Pause, RotateCcw, Save, BookOpen, Clock, CheckCircle } from 'lucide-react';
@@ -15,7 +14,6 @@ const PRESET_OPTIONS = [
 ];
 
 export default function StudyTimer() {
-  const { currentUser } = useAuth();
   const { courses } = useData();
   const {
     isActive, displaySeconds, selectedCourse, selectedCourseColor, goalMinutes,
@@ -78,7 +76,7 @@ export default function StudyTimer() {
   }
 
   async function handleSave() {
-    const result = await saveSession(currentUser.uid);
+    const result = await saveSession();
     if (!result.ok) {
       if (result.reason === 'too_short') alert('Session is too short to save (minimum 1 minute).');
       else if (result.reason === 'no_course') alert('Please select a course first.');

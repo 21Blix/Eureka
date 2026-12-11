@@ -237,10 +237,11 @@ export default function Layout() {
   }
 
   async function handleBarSave() {
-    const result = await saveSession(currentUser.uid);
+    const result = await saveSession();
     if (!result.ok) {
       if (result.reason === 'too_short') alert('Minimum 1 minute to save.');
       else if (result.reason === 'no_course') alert('No course selected.');
+      else alert('Couldn’t save this session. Your timer is ready to retry.');
     }
   }
 
