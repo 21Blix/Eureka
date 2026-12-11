@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useData } from '../context/DataContext';
+import { usePlanningScreen, PlanningError } from '../context/DataContext';
 import { Plus, Trash2, Clock, Calendar as CalendarIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -17,7 +17,7 @@ const DAY_COLORS = {
 };
 
 export default function Timetable() {
-  const { courses, timetable, loading, addTimetableItem, deleteTimetableItem } = useData();
+  const { courses, timetable, loading, addTimetableItem, deleteTimetableItem, error, retry } = usePlanningScreen('timetable');
 
   const [newSchedule, setNewSchedule] = useState({
     courseId: '', day: 'Monday', startTime: '09:00', endTime: '10:00'
@@ -39,7 +39,7 @@ export default function Timetable() {
         startTime: newSchedule.startTime,
         endTime: newSchedule.endTime
       });
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); alert('Couldn’t add this timetable entry. Check that the course is available and retry.'); }
   }
 
   async function handleDeleteSchedule(id) {
@@ -59,6 +59,7 @@ export default function Timetable() {
 
   const activeDays = DAYS_OF_WEEK.filter(d => grouped[d].length > 0);
 
+  if (error) return <PlanningError retry={retry} />;
   return (
     <div className="animate-fade-in" style={{ maxWidth: 1100, margin: '0 auto' }}>
 

@@ -49,7 +49,7 @@ export async function reconcileCourse(tx, { courseRef, courseId, taskRef, uid, t
   const snapshot = await tx.get(courseRef);
   if (!snapshot.exists()) return null;
   const course = snapshot.data();
-  if (course.userId !== uid || course.generateTasks === false) return null;
+  if (course.userId !== uid || course.deleting || course.generateTasks === false) return null;
 
   let previous;
   const ids = new Set([course.latestTaskId, latest?.id].filter(Boolean));

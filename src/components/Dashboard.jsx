@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { studyWeek } from '../context/retry-safe';
-import { useData } from '../context/DataContext';
+import { usePlanningScreen, PlanningError } from '../context/DataContext';
 import { format, parse, isAfter, isBefore, differenceInMinutes } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { Clock, BookOpen, AlertCircle, CheckCircle2, Play, ArrowRight, Zap } from 'lucide-react';
@@ -58,7 +58,7 @@ const MORE_QUOTES = [
 
 export default function Dashboard() {
   const { currentUser } = useAuth();
-  const { courses, timetable, tasks, loading } = useData();
+  const { courses, timetable, tasks, loading, error, retry } = usePlanningScreen('dashboard');
   const [quote, setQuote] = useState(null);
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -75,6 +75,7 @@ export default function Dashboard() {
     setQuote(MORE_QUOTES[Math.floor(Math.random() * MORE_QUOTES.length)]);
   }, []);
 
+  if (error) return <PlanningError retry={retry} />;
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', flexDirection: 'column', gap: '1rem' }}>

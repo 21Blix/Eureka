@@ -1,0 +1,17 @@
+{
+  "indexes": [
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"weekStart","order":"ASCENDING"}
+    ]},
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"completed","order":"ASCENDING"},{"fieldPath":"weekStart","order":"DESCENDING"}
+    ]},
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"courseId","order":"ASCENDING"},{"fieldPath":"weekStart","order":"DESCENDING"}
+    ]},
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"courseId","order":"ASCENDING"},{"fieldPath":"weekStart","order":"ASCENDING"}
+    ]}
+  ],
+  "fieldOverrides": []
+}

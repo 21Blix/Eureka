@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTimer } from '../context/TimerContext';
-import { useData } from '../context/DataContext';
+import { usePlanningScreen, PlanningError } from '../context/DataContext';
 import { Play, Pause, RotateCcw, Save, BookOpen, Clock, CheckCircle } from 'lucide-react';
 
 const PRESET_OPTIONS = [
@@ -14,7 +14,7 @@ const PRESET_OPTIONS = [
 ];
 
 export default function StudyTimer() {
-  const { courses } = useData();
+  const { courses, loading, error, retry } = usePlanningScreen('timer');
   const {
     isActive, displaySeconds, selectedCourse, selectedCourseColor, goalMinutes,
     startTimer, pauseTimer, resetTimer, saveSession, setCourse, setGoalMinutes
@@ -134,6 +134,7 @@ export default function StudyTimer() {
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh', padding: '2rem' }}
     >
 
+      {error && <PlanningError retry={retry} />}
       {/* ── Config Card (hidden while active) ── */}
       {!isActive && (
         <div className="animate-fade-in" style={{ width: '100%', maxWidth: 480, marginBottom: '2.5rem' }}>
@@ -146,7 +147,7 @@ export default function StudyTimer() {
               <BookOpen size={20} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
               {courses.length === 0 ? (
                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-                  No courses found — add courses first.
+                  {loading ? 'Loading courses…' : error ? 'Course list unavailable.' : 'No courses found — add courses first.'}
                 </span>
               ) : (
                 <select

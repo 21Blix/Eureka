@@ -1,27 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
 import { studyWeek } from '../context/retry-safe';
-import { useData } from '../context/DataContext';
+import { usePlanningScreen, PlanningError } from '../context/DataContext';
 import { format, endOfWeek, parseISO } from 'date-fns';
 import { CheckCircle2, Circle, BookOpen, PenLine, Plus, Sparkles, AlertCircle, Trash2, Eye, EyeOff } from 'lucide-react';
 
 export default function WeeklyTasks() {
-  const { currentUser } = useAuth();
-  const { courses, tasks, loading, updateTask, addCustomTask, deleteTask } = useData();
   const [customTaskName, setCustomTaskName] = useState('');
   const [showBacklog, setShowBacklog] = useState(true);
-
-  const currentStartStr = studyWeek();
-  const [selectedWeek, setSelectedWeek] = useState(currentStartStr);
-
-  useEffect(() => { setSelectedWeek(currentStartStr); }, [currentStartStr]);
-
-  if (loading) {
-    return <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading your tasks...</div>;
-  }
-
-  const uniqueWeeks = Array.from(new Set([currentStartStr, ...tasks.map(t => t.weekStart).filter(Boolean)]))
-    .sort((a, b) => new Date(b) - new Date(a));
+  const [pageCount, setPageCount] = useState(1);
+  const [chosenWeek, setChosenWeek] = useState(null);
+  const { courses, tasks, loading, error, retry, more, today: currentStartStr, week: selectedWeek,
+    updateTask, addCustomTask, deleteTask } = usePlanningScreen('tasks', chosenWeek, showBacklog ? pageCount : 0);
+  if (error) return <PlanningError retry={retry} />;
+  if (loading) return <p role="status">Loading weekly tasks…</p>;
 
   const selectedStart = parseISO(selectedWeek);
   const selectedEnd = endOfWeek(selectedStart, { weekStartsOn: 1 });
@@ -108,16 +99,14 @@ export default function WeeklyTasks() {
             borderRadius: 10, padding: '0.55rem 0.9rem',
           }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>Week</span>
-            <select
-              value={selectedWeek}
-              onChange={e => setSelectedWeek(e.target.value)}
-              style={{ border: 'none', background: 'transparent', color: 'var(--text-primary)', fontFamily: "'Inter', sans-serif", fontWeight: 600, fontSize: '0.88rem', cursor: 'pointer', outline: 'none', minWidth: 160 }}
-            >
-              {uniqueWeeks.map(wk => {
-                const d = parseISO(wk);
-                return <option key={wk} value={wk}>{wk === currentStartStr ? `${format(d, 'MMM d')} (Current)` : format(d, 'MMM d, yyyy')}</option>;
-              })}
-            </select>
+            <input aria-label="Week containing date" type="date" value={selectedWeek}
+              onChange={event => {
+                if (!event.target.value) return;
+                const week = studyWeek(new Date(event.target.value + 'T12:00:00Z'));
+                setChosenWeek(week === currentStartStr ? null : week);
+                setPageCount(1);
+              }} />
+            {chosenWeek && <button onClick={() => { setChosenWeek(null); setPageCount(1); }}>Current week</button>}
           </div>
 
           {/* Progress pill */}
@@ -176,12 +165,12 @@ export default function WeeklyTasks() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
         {/* Backlog section */}
-        {selectedWeek === currentStartStr && backlogTasks.length > 0 && (
+        {selectedWeek === currentStartStr && (!showBacklog || backlogTasks.length > 0 || more) && (
           <div className="db-panel" style={{ minHeight: 'unset' }}>
             <div className="db-panel-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--danger)' }} />
-                <span className="db-panel-title">Backlog · {backlogTasks.length}</span>
+                <span className="db-panel-title">Backlog {showBacklog && ('· ' + backlogTasks.length + (more ? '+' : ''))}</span>
               </div>
               <button
                 onClick={() => setShowBacklog(!showBacklog)}
@@ -208,6 +197,7 @@ export default function WeeklyTasks() {
                     onDelete={handleDeleteTask}
                   />
                 ))}
+                {more && <button onClick={() => setPageCount(n => n + 1)}>Load more backlog</button>}
               </div>
             )}
           </div>

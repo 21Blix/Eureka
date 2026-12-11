@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { useData } from '../context/DataContext';
+import { usePlanningScreen, PlanningError } from '../context/DataContext';
 import { BookOpen, Plus, Trash2, Edit2, AlertTriangle, Save, X, CheckCircle2 } from 'lucide-react';
 
 export default function Courses() {
-  const { courses, loading, addCourse, updateCourse, deleteCourse, wipeOldData } = useData();
+  const { courses, loading, addCourse, updateCourse, deleteCourse, wipeOldData, error, retry } = usePlanningScreen('courses');
 
   const [newCourse, setNewCourse] = useState({ name: '', color: '#EF0107', generateTasks: true });
   const [editingId, setEditingId] = useState(null);
@@ -20,7 +20,10 @@ export default function Courses() {
 
   async function handleDeleteCourse(id) {
     if (!window.confirm('Delete this course? This will also remove its timetable entries and tasks.')) return;
-    try { await deleteCourse(id); } catch (err) { console.error(err); }
+    try { await deleteCourse(id); } catch (err) {
+      console.error(err);
+      alert('Course deletion did not finish. Retry Delete to remove the remaining items.');
+    }
   }
 
   function startEditing(course) { setEditingId(course.id); setEditCourse({ ...course }); }
@@ -39,6 +42,7 @@ export default function Courses() {
     catch (err) { console.error(err); alert('Failed to wipe data.'); }
   }
 
+  if (error) return <PlanningError retry={retry} />;
   return (
     <div className="animate-fade-in" style={{ maxWidth: 1100, margin: '0 auto' }}>
 
@@ -213,7 +217,7 @@ export default function Courses() {
                           {course.name}
                         </p>
                         <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                          {course.generateTasks ? '✦ Tasks enabled' : '— Tasks disabled'}
+                          {course.deleting ? 'Deletion pending · retry Delete' : course.generateTasks !== false ? '✦ Tasks enabled' : '— Tasks disabled'}
                         </p>
                       </div>
                       <div style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>

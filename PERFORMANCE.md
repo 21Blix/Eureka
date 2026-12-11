@@ -64,14 +64,22 @@ For verification, run `node --test tests/*.test.js` with `FIRESTORE_EMULATOR_HOS
 
 ### 4. Load bounded data per screen
 
-| Screen | Target query | Fixture cold-read target |
+Implemented after `fac7c9a`. The emulator measured the following document counts for successful cold loads. The eight fixture courses already point to their respective current-week tasks. The fixture has five classes today and eight tasks this week.
+
+| Screen | Queries | Documents returned |
 | --- | --- | ---: |
 | Timer or course list | Course list | 8 |
 | Timetable | Courses and recurring timetable | 28 |
 | Dashboard | Courses, today's timetable and this week's tasks | 21 assuming 5 classes today and 8 tasks this week |
 | Weekly Tasks | Selected week, plus paged earlier incomplete tasks when backlog is visible | Depends on selected week and page size |
 
-These are future targets. Introduce user/query-keyed caching and share in-flight requests. Reuse a complete timetable when available. Handle date rollover, stable ordering, cursor pagination, query indexes and overlapping results. Keep historical weeks accessible without fetching every task for the picker. Replace in-memory cascade discovery first. Test that adding 1,000 old completed tasks and 1,000 sessions leaves Dashboard's cold-read count unchanged. [Firestore cursors](https://firebase.google.com/docs/firestore/query-data/query-cursors)
+Dashboard returned 21 documents before and after adding 1,000 historical completed tasks and 1,000 study sessions. For the original 268-document first-release fixture, 21 represents a 92.2% reduction. These are fixture document counts. Empty queries, rules and transaction retries can affect the bill. When a course lacks a usable current-week pointer, generation can add targeted latest-task queries, transaction reads and writes. Generation runs when a current-week task view opens or a relevant mutation occurs.
+
+The account-scoped in-memory cache shares completed and in-flight queries. Dashboard reuses a full timetable already loaded by Timetable. Week and day keys update on a minute tick or return to the tab. Choosing any date loads its Monday week, including older task documents stored as ISO timestamps. The week query retrieves every task in the selected week. Backlog loads incomplete earlier tasks in descending order, 25 at a time, with a document cursor to handle equal timestamps. The emulator returned 25 and 5 distinct documents for a 30-item backlog. Hiding backlog or selecting a historical week skips the backlog query. [Firestore cursors](https://firebase.google.com/docs/firestore/query-data/query-cursors)
+
+Course deletion and wipe query their user-scoped targets on the server and delete batches of up to 400 documents. An interrupted course deletion leaves the course marked for retry. New clients check that marker before creating a timetable item or generating tasks. Timetable creation consequently adds one course read. Session history survives either operation. Deleting a generated task looks up the preceding week on the server to repair the pointer even when that week has never been viewed.
+
+**Production rollout.** The read-only index inventory for `eureka-51397` returned zero composite indexes when phase four was verified. This release includes [four required task indexes](firestore.indexes.json). Deploy them and wait for them to finish building before releasing the client. Verify that production rules permit the scoped queries, the owner's course deletion marker and the phase-three transaction reads. A browser test against the emulator verified the historical date picker, paged backlog and course cascade through the UI.
 
 Persistent IndexedDB can improve repeat loads on trusted devices. Define freshness intervals and distinguish complete server results from partial offline data before using a cache for generation. Ordinary online queries can still incur reads. Introduce scoped listeners only where immediate cross-device updates justify their ongoing read costs. [Offline persistence](https://firebase.google.com/docs/firestore/manage-data/enable-offline)
 
