@@ -10,7 +10,7 @@ import Courses from './components/Courses';
 import Timetable from './components/Timetable';
 import WeeklyTasks from './components/WeeklyTasks';
 import StudyTimer from './components/StudyTimer';
-import Analytics from './components/Analytics';
+const Analytics = React.lazy(() => import('./components/Analytics'));
 
 function PrivateRoute({ children }) {
   const { currentUser } = useAuth();
@@ -36,7 +36,11 @@ function App() {
                 <Route path="timetable" element={<Timetable />} />
                 <Route path="tasks" element={<WeeklyTasks />} />
                 <Route path="timer" element={<StudyTimer />} />
-                <Route path="analytics" element={<Analytics />} />
+                <Route path="analytics" element={
+                  <React.Suspense fallback={<p role="status">Loading analytics…</p>}>
+                    <Analytics />
+                  </React.Suspense>
+                } />
               </Route>
             </Routes>
           </TimerProvider>

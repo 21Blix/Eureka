@@ -296,7 +296,19 @@ export default function WeeklyTasks() {
 
 function TaskCard({ task, onToggleCheckpoint, onNotesBlur, onDelete, isBacklog }) {
   const [localNotes, setLocalNotes] = useState(task.notes || '');
+  const [noteStatus, setNoteStatus] = useState('idle');
   useEffect(() => { setLocalNotes(task.notes || ''); }, [task.notes]);
+
+  async function saveNotes() {
+    if (noteStatus === 'saving' || localNotes === (task.notes ?? '')) return;
+    setNoteStatus('saving');
+    try {
+      await onNotesBlur(task.id, localNotes);
+      setNoteStatus('idle');
+    } catch {
+      setNoteStatus('error');
+    }
+  }
 
   const done = task.topicStudied && task.writtenToNotebook;
 
@@ -354,10 +366,12 @@ function TaskCard({ task, onToggleCheckpoint, onNotesBlur, onDelete, isBacklog }
         placeholder="Add notes, topics, or assignments..."
         rows={2}
         value={localNotes}
-        onChange={e => setLocalNotes(e.target.value)}
-        onBlur={() => onNotesBlur(task.id, localNotes)}
+        readOnly={noteStatus === 'saving'}
+        onChange={e => { setLocalNotes(e.target.value); setNoteStatus('idle'); }}
+        onBlur={saveNotes}
         style={{ resize: 'none', fontSize: '0.88rem', padding: '0.65rem 0.9rem', background: 'var(--bg-secondary)', borderRadius: 8, marginBottom: 0, border: '1px solid var(--bg-tertiary)', width: '100%' }}
       />
+      {noteStatus === 'error' && <p role="alert">Couldn’t save notes. <button onClick={saveNotes}>Retry</button></p>}
     </div>
   );
 }

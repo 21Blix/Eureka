@@ -32,7 +32,19 @@ function ChartTooltip({ active, payload, label }) {
 }
 
 export default function Analytics() {
-  const { studySessions, loading } = useData();
+  const { studySessions, loadStudySessions } = useData();
+  const [status, setStatus] = useState('loading');
+  const [attempt, setAttempt] = useState(0);
+  const loading = status !== 'ready';
+
+  useEffect(() => {
+    let active = true;
+    loadStudySessions().then(
+      () => { if (active) setStatus('ready'); },
+      () => { if (active) setStatus('error'); }
+    );
+    return () => { active = false; };
+  }, [loadStudySessions, attempt]);
   const [allWeeks, setAllWeeks] = useState([]);
   const [selectedWeek, setSelectedWeek] = useState('');
   const [trendData, setTrendData] = useState([]);
@@ -154,7 +166,12 @@ export default function Analytics() {
         )}
       </div>
 
-      {loading ? (
+      {status === 'error' ? (
+        <div role="alert">
+          Couldn’t load study history.{' '}
+          <button onClick={() => { setStatus('loading'); setAttempt(n => n + 1); }}>Retry</button>
+        </div>
+      ) : loading ? (
         <div style={{ color: 'var(--text-secondary)', padding: '2rem' }}>Loading analytics...</div>
       ) : trendData.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '4rem 2rem' }}>

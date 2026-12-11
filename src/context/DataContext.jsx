@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, Timestamp } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
+import { createSessionHistory, changedFields } from './data-cache';
 import { startOfWeek, addWeeks, parseISO } from 'date-fns';
 
 const DataContext = createContext();
@@ -12,13 +13,22 @@ export function useData() {
 
 export function DataProvider({ children }) {
   const { currentUser } = useAuth();
+  return <AccountData key={currentUser?.uid ?? 'signed-out'} currentUser={currentUser}>{children}</AccountData>;
+}
+
+function AccountData({ currentUser, children }) {
   const [courses, setCourses] = useState([]);
   const [timetable, setTimetable] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [studySessions, setStudySessions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [history] = useState(() => createSessionHistory(async () => {
+    const sessionsQuery = query(collection(db, 'study_sessions'), where('userId', '==', currentUser.uid));
+    const snapshot = await getDocs(sessionsQuery);
+    return snapshot.docs.map(d => ({ ...d.data(), id: d.id }));
+  }, setStudySessions));
 
-  // Fetch all user data in parallel
+  // Load the shared planning data. Analytics requests session history separately.
   const fetchData = async () => {
     if (!currentUser) {
       setCourses([]);
@@ -34,13 +44,11 @@ export function DataProvider({ children }) {
       const coursesQ = query(collection(db, 'courses'), where('userId', '==', uid));
       const timetableQ = query(collection(db, 'timetable'), where('userId', '==', uid));
       const tasksQ = query(collection(db, 'tasks'), where('userId', '==', uid));
-      const sessionsQ = query(collection(db, 'study_sessions'), where('userId', '==', uid));
 
-      const [coursesSnap, timetableSnap, tasksSnap, sessionsSnap] = await Promise.all([
+      const [coursesSnap, timetableSnap, tasksSnap] = await Promise.all([
         getDocs(coursesQ),
         getDocs(timetableQ),
         getDocs(tasksQ),
-        getDocs(sessionsQ),
       ]);
 
       const coursesData = [];
@@ -59,15 +67,9 @@ export function DataProvider({ children }) {
         tasksData.push({ id: d.id, ...d.data() });
       });
 
-      const sessionsData = [];
-      sessionsSnap.forEach(d => {
-        sessionsData.push({ id: d.id, ...d.data() });
-      });
-
       setCourses(coursesData);
       setTimetable(timetableData);
       setTasks(tasksData);
-      setStudySessions(sessionsData);
 
       // Now auto-generate tasks for the current week if needed
       await autoGenerateCurrentTasks(uid, coursesData, tasksData);
@@ -178,8 +180,10 @@ export function DataProvider({ children }) {
   };
 
   const updateCourse = async (courseId, updateData) => {
-    await updateDoc(doc(db, 'courses', courseId), updateData);
-    setCourses(prev => prev.map(c => c.id === courseId ? { ...c, ...updateData } : c));
+    const changes = changedFields(courses.find(c => c.id === courseId), updateData);
+    if (Object.keys(changes).length === 0) return;
+    await updateDoc(doc(db, 'courses', courseId), changes);
+    setCourses(prev => prev.map(c => c.id === courseId ? { ...c, ...changes } : c));
   };
 
   const deleteCourse = async (courseId) => {
@@ -306,7 +310,7 @@ export function DataProvider({ children }) {
     };
     const docRef = await addDoc(collection(db, 'study_sessions'), docData);
     const newSession = { id: docRef.id, ...docData };
-    setStudySessions(prev => [...prev, newSession]);
+    history.add(newSession);
     return newSession;
   };
 
@@ -329,6 +333,7 @@ export function DataProvider({ children }) {
       timetable,
       tasks,
       studySessions,
+      loadStudySessions: history.load,
       loading,
       addCourse,
       updateCourse,
