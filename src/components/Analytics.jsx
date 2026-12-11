@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useData } from '../context/DataContext';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, Cell, CartesianGrid, PieChart, Pie
+  ResponsiveContainer, Cell, CartesianGrid
 } from 'recharts';
-import { startOfWeek, format, parseISO } from 'date-fns';
+import { summarizeSessions } from './analytics-summary';
 import { TrendingUp, Clock, BookOpen } from 'lucide-react';
 
 const COLORS = ['#EF0107', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1'];
@@ -45,92 +45,12 @@ export default function Analytics() {
     );
     return () => { active = false; };
   }, [loadStudySessions, attempt]);
-  const [allWeeks, setAllWeeks] = useState([]);
-  const [selectedWeek, setSelectedWeek] = useState('');
-  const [trendData, setTrendData] = useState([]);
-  const [courseData, setCourseData] = useState([]);
-  const [totalAllTime, setTotalAllTime] = useState(0);
-  const [totalSessions, setTotalSessions] = useState(0);
-
-  // Process sessions whenever studySessions or loading changes
-  useEffect(() => {
-    if (loading) return;
-
-    const sessions = studySessions || [];
-    setTotalSessions(sessions.length);
-
-    const allTimeHours = sessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0) / 3600;
-    setTotalAllTime(allTimeHours);
-
-    // Group by week
-    const weeklyTotals = {};
-    const weeksSet = new Set();
-
-    sessions.forEach(session => {
-      if (!session.date) return;
-      try {
-        const date = parseISO(session.date);
-        const weekStart = startOfWeek(date, { weekStartsOn: 1 });
-        const iso = weekStart.toISOString();
-        weeksSet.add(iso);
-        if (!weeklyTotals[iso]) weeklyTotals[iso] = 0;
-        weeklyTotals[iso] += session.durationSeconds || 0;
-      } catch (e) {
-        console.warn('Could not parse date for session:', session.date);
-      }
-    });
-
-    const sortedWeeksISO = Array.from(weeksSet).sort((a, b) => new Date(a) - new Date(b));
-    const formattedWeeks = sortedWeeksISO.map(iso => ({
-      iso,
-      label: `Week of ${format(parseISO(iso), 'MMM do')}`
-    }));
-    setAllWeeks(formattedWeeks);
-
-    const trend = sortedWeeksISO.map(iso => ({
-      week: format(parseISO(iso), 'MMM do'),
-      hours: Number((weeklyTotals[iso] / 3600).toFixed(2))
-    }));
-    setTrendData(trend);
-
-    // Default to the latest week
-    if (formattedWeeks.length > 0 && !selectedWeek) {
-      setSelectedWeek(formattedWeeks[formattedWeeks.length - 1].iso);
-    }
-  }, [studySessions, loading, selectedWeek]);
-
-  // Recalculate course breakdown for selected week
-  useEffect(() => {
-    if (selectedWeek && studySessions.length > 0) {
-      calculateCourseData(selectedWeek, studySessions);
-    } else {
-      setCourseData([]);
-    }
-  }, [selectedWeek, studySessions]);
-
-  function calculateCourseData(weekISO, sessions) {
-    const aggregated = {};
-    sessions.forEach(session => {
-      if (!session.date) return;
-      try {
-        const date = parseISO(session.date);
-        const sessionWeekStart = startOfWeek(date, { weekStartsOn: 1 }).toISOString();
-        if (sessionWeekStart === weekISO) {
-          const course = session.courseName || 'Unknown';
-          if (!aggregated[course]) aggregated[course] = 0;
-          aggregated[course] += session.durationSeconds || 0;
-        }
-      } catch (e) { /* ignore */ }
-    });
-
-    const chartData = Object.keys(aggregated)
-      .map(course => ({ name: course, hours: Number((aggregated[course] / 3600).toFixed(2)) }))
-      .sort((a, b) => b.hours - a.hours);
-    setCourseData(chartData);
-  }
-
-  const weeklyHours = courseData.reduce((acc, c) => acc + c.hours, 0);
-  const topCourse = courseData.length > 0 ? courseData[0] : null;
+  const [chosenWeek, setChosenWeek] = useState('');
+  const summary = useMemo(() => summarizeSessions(studySessions), [studySessions]);
+  const selected = summary.byWeek.get(chosenWeek) ?? summary.weeks.at(-1);
+  const courseData = selected?.courses ?? [];
+  const weeklyHours = selected?.hours ?? 0;
+  const topCourse = courseData[0];
 
   return (
     <div className="animate-fade-in">
@@ -141,7 +61,7 @@ export default function Analytics() {
           <p className="text-muted">Track your study trends and course distribution</p>
         </div>
 
-        {allWeeks.length > 0 && (
+        {summary.weeks.length > 0 && (
           <div style={{
             display: 'flex', alignItems: 'center', gap: '0.5rem',
             background: 'var(--bg-secondary)',
@@ -155,10 +75,11 @@ export default function Analytics() {
                 fontFamily: "'Inter', sans-serif", fontWeight: 600, fontSize: '0.85rem',
                 cursor: 'pointer', outline: 'none', minWidth: 150
               }}
-              value={selectedWeek}
-              onChange={(e) => setSelectedWeek(e.target.value)}
+              aria-label="Study week"
+              value={selected?.iso ?? ''}
+              onChange={(e) => setChosenWeek(e.target.value)}
             >
-              {allWeeks.map(week => (
+              {summary.weeks.map(week => (
                 <option key={week.iso} value={week.iso}>{week.label}</option>
               ))}
             </select>
@@ -173,7 +94,7 @@ export default function Analytics() {
         </div>
       ) : loading ? (
         <div style={{ color: 'var(--text-secondary)', padding: '2rem' }}>Loading analytics...</div>
-      ) : trendData.length === 0 ? (
+      ) : summary.weeks.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '4rem 2rem' }}>
           <TrendingUp size={48} style={{ margin: '0 auto 1rem', opacity: 0.2 }} />
           <p style={{ color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>No study sessions recorded yet.</p>
@@ -186,13 +107,13 @@ export default function Analytics() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
             <StatCard
               label="Total Study Time"
-              value={`${totalAllTime.toFixed(1)}h`}
-              sub={`${totalSessions} sessions`}
+              value={`${(summary.totalSeconds / 3600).toFixed(1)}h`}
+              sub={`${studySessions.length} sessions`}
               icon={<Clock size={20} />}
               color="#EF0107"
             />
             <StatCard
-              label="This Week"
+              label="Selected Week"
               value={`${weeklyHours.toFixed(1)}h`}
               sub={`${courseData.length} courses`}
               icon={<TrendingUp size={20} />}
@@ -200,9 +121,9 @@ export default function Analytics() {
             />
             {topCourse && (
               <StatCard
-                label="Top Course This Week"
+                label="Top Course for Selected Week"
                 value={topCourse.name}
-                sub={`${topCourse.hours}h logged`}
+                sub={`${Number(topCourse.hours.toFixed(2))}h logged`}
                 icon={<BookOpen size={20} />}
                 color="#06b6d4"
                 small
@@ -217,7 +138,7 @@ export default function Analytics() {
             </h3>
             <div style={{ width: '100%', height: 260 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trendData} margin={{ top: 5, right: 20, bottom: 5, left: -20 }}>
+                <LineChart data={summary.weeks} margin={{ top: 5, right: 20, bottom: 5, left: -20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--bg-tertiary)" vertical={false} />
                   <XAxis dataKey="week" stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
                   <YAxis stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
@@ -288,7 +209,7 @@ export default function Analytics() {
                             <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: COLORS[idx % COLORS.length], flexShrink: 0 }} />
                             <span style={{ fontWeight: 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 110 }}>{data.name}</span>
                           </div>
-                          <span style={{ color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>{data.hours}h</span>
+                          <span style={{ color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>{Number(data.hours.toFixed(2))}h</span>
                         </div>
                         {/* Mini progress bar */}
                         <div style={{ height: 4, borderRadius: 4, background: 'var(--bg-tertiary)', overflow: 'hidden' }}>
