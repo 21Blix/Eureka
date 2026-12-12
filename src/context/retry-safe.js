@@ -45,6 +45,10 @@ export async function createOnce(transaction, ref, fields) {
   return fields;
 }
 
+export function needsCompletionRepair(task) {
+  return task?.topicStudied === true && task.writtenToNotebook === true && !task.completed;
+}
+
 export async function reconcileCourse(tx, { courseRef, courseId, taskRef, uid, today, now, latest }) {
   const snapshot = await tx.get(courseRef);
   if (!snapshot.exists()) return null;
@@ -61,6 +65,8 @@ export async function reconcileCourse(tx, { courseRef, courseId, taskRef, uid, t
     previous = latestTasks([...(previous ? [previous] : []), { ...task, id }]).get(courseId);
   }
 
+  const repair = needsCompletionRepair(previous);
+  if (repair) previous = { ...previous, completed: true, completedAt: new Date().toISOString() };
   let result = previous;
   const week = previous ? dateKey(Date.parse(previous.weekStart) + WEEK) : today;
   if ((!previous || previous.completed) && week <= today) {
@@ -71,6 +77,7 @@ export async function reconcileCourse(tx, { courseRef, courseId, taskRef, uid, t
     });
     result = { ...fields, id };
   }
+  if (repair) tx.update(taskRef(previous.id), { completed: true, completedAt: previous.completedAt });
   if (result && result.id !== course.latestTaskId) tx.update(courseRef, { latestTaskId: result.id });
   return result;
 }

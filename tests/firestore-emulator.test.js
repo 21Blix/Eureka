@@ -20,6 +20,42 @@ function client(t, uid) {
 }
 const denied = operation => assert.rejects(operation, error => error.code === 'permission-denied');
 
+test('rapid and cross-client checkpoint changes preserve completion, timestamp and rollover', { skip: !host }, async t => {
+  const uid = randomUUID();
+  const a = client(t, uid), b = client(t, uid);
+  const taskId = randomUUID(), courseId = randomUUID();
+  const task = doc(a, 'tasks', taskId);
+  const course = doc(a, 'courses', courseId);
+  const week = '2026-12-07';
+  await setDoc(course, { userId: uid, name: 'Math', latestTaskId: taskId });
+  await setDoc(task, { userId: uid, courseId, weekStart: week, notes: 'keep', completed: false });
+  const planners = [createPlanner(a, uid), createPlanner(b, uid)];
+  for (const planner of planners) await planner.loadScreen('tasks', { week, today: week, pages: 0 });
+  for (const second of planners) {
+    await Promise.all([
+      planners[0].setTaskProgress(taskId, 'topicStudied', true, '2026-12-14'),
+      second.setTaskProgress(taskId, 'writtenToNotebook', true, '2026-12-14'),
+    ]);
+    const result = (await getDoc(task)).data();
+    assert.deepEqual([result.topicStudied, result.writtenToNotebook, result.completed], [true, true, true]);
+    assert.ok(result.completedAt);
+    assert.equal(result.notes, 'keep');
+    await second.setTaskProgress(taskId, 'writtenToNotebook', true, '2026-12-14');
+    assert.equal((await getDoc(task)).data().completedAt, result.completedAt);
+    await planners[0].setTaskProgress(taskId, 'completed', false, '2026-12-14');
+    const reopened = (await getDoc(task)).data();
+    assert.deepEqual([reopened.topicStudied, reopened.writtenToNotebook, reopened.completed, reopened.completedAt],
+      [false, false, false, null]);
+  }
+  const rows = await getDocs(query(collection(a, 'tasks'), where('userId', '==', uid)));
+  assert.equal(rows.size, 2);
+  assert.equal((await getDoc(course)).data().latestTaskId, uid + ':' + courseId + ':2026-12-14');
+  await updateDoc(task, { topicStudied: true, writtenToNotebook: true, completed: false });
+  const fresh = createPlanner(b, uid);
+  await fresh.loadScreen('tasks', {week, today: '2026-12-14', pages: 0});
+  assert.equal((await getDoc(task)).data().completed, true);
+});
+
 test('production rules isolate document paths and preserve ownership on all four collections', { skip: !host }, async t => {
   const uid = randomUUID();
   const owner = client(t, uid);

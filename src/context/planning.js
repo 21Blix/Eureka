@@ -1,6 +1,6 @@
 import { collection, doc, getDocsFromServer, limit, orderBy, query, runTransaction,
   startAfter, Timestamp, where, writeBatch } from 'firebase/firestore';
-import { legacyWeek, latestTasks, reconcileCourse } from './retry-safe.js';
+import { legacyWeek, latestTasks, needsCompletionRepair, reconcileCourse, studyWeek } from './retry-safe.js';
 
 const DAY = 86_400_000;
 const PAGE = 25;
@@ -47,17 +47,66 @@ export function createPlanningCache() {
 
 export function createPlanner(db, uid, read = getDocsFromServer) {
   const cache = createPlanningCache();
+  const pendingProgress = new Map();
   function scoped(name, ...filters) {
     return query(collection(db, name), where('userId', '==', uid), ...filters);
   }
   async function fetchPage(name, ...filters) {
     const snap = await read(scoped(name, ...filters));
-    const rows = snap.docs.map(d => {
+    const rows = await Promise.all(snap.docs.map(async d => {
       const data = d.data();
+      if (name === 'tasks' && needsCompletionRepair(data)) {
+        const repaired = await commitProgress(d.ref);
+        return repaired?.task;
+      }
       if (name === 'tasks') data.weekStart = legacyWeek(data.weekStart);
       return { ...data, id: d.id };
+    }));
+    return { rows: rows.filter(Boolean), last: snap.docs.at(-1) };
+  }
+
+  async function commitProgress(ref, field, checked) {
+    return runTransaction(db, async tx => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists()) {
+        if (!field) return null;
+        throw new Error('Task no longer exists.');
+      }
+      const stored = snapshot.data();
+      const task = { ...stored, id: ref.id, weekStart: legacyWeek(stored.weekStart) };
+      if (!field && !needsCompletionRepair(stored)) return { task };
+      const changes = {};
+      for (const checkpoint of ['topicStudied', 'writtenToNotebook']) {
+        if ((field === checkpoint || field === 'completed') && stored[checkpoint] !== checked) {
+          changes[checkpoint] = checked;
+        }
+      }
+      const updated = { ...task, ...changes };
+      const completed = updated.topicStudied === true && updated.writtenToNotebook === true;
+      if (stored.completed !== completed) {
+        changes.completed = completed;
+        changes.completedAt = completed ? new Date().toISOString() : null;
+      }
+      if (Object.keys(changes).length) tx.update(ref, changes);
+      return { task: { ...task, ...changes }, becameComplete: completed && !stored.completed };
     });
-    return { rows, last: snap.docs.at(-1) };
+  }
+
+  async function setTaskProgress(taskId, field, checked, today = studyWeek()) {
+    // Apply local acknowledgements in click order. Firestore resolves contention across clients.
+    const prior = pendingProgress.get(taskId) ?? Promise.resolve();
+    const operation = prior.catch(() => {}).then(async () => {
+      const { task, becameComplete } = await commitProgress(doc(db, 'tasks', taskId), field, checked);
+      const current = find('tasks', taskId);
+      writeLocal('tasks', { ...task, notes: current?.notes ?? task.notes });
+      const course = find('courses', task.courseId);
+      if (becameComplete && !task.isCustom && course && (!course.latestTaskId || course.latestTaskId === taskId)) {
+        await generate(course, today, [task]);
+      }
+    });
+    pendingProgress.set(taskId, operation);
+    try { await operation; }
+    finally { if (pendingProgress.get(taskId) === operation) pendingProgress.delete(taskId); }
   }
   function weekFilters(week) {
     const [start, end] = weekBounds(week);
@@ -164,5 +213,5 @@ export function createPlanner(db, uid, read = getDocsFromServer) {
       if (snap.size < 400) return;
     }
   }
-  return { cache, loadScreen, writeLocal, find, generate, latestForCourse, clearScoped };
+  return { cache, loadScreen, writeLocal, find, generate, setTaskProgress, latestForCourse, clearScoped };
 }

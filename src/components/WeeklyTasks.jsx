@@ -6,11 +6,12 @@ import { CheckCircle2, Circle, BookOpen, PenLine, Plus, Sparkles, AlertCircle, T
 
 export default function WeeklyTasks() {
   const [customTaskName, setCustomTaskName] = useState('');
+  const [progressError, setProgressError] = useState(false);
   const [showBacklog, setShowBacklog] = useState(true);
   const [pageCount, setPageCount] = useState(1);
   const [chosenWeek, setChosenWeek] = useState(null);
   const { courses, tasks, loading, error, retry, more, today: currentStartStr, week: selectedWeek,
-    updateTask, addCustomTask, deleteTask } = usePlanningScreen('tasks', chosenWeek, showBacklog ? pageCount : 0);
+    updateTaskNotes, setTaskProgress, addCustomTask, deleteTask } = usePlanningScreen('tasks', chosenWeek, showBacklog ? pageCount : 0);
   if (error) return <PlanningError retry={retry} />;
   if (loading) return <p role="status">Loading weekly tasks…</p>;
 
@@ -34,30 +35,14 @@ export default function WeeklyTasks() {
     ? tasks.filter(t => t.weekStart < currentStartStr && !t.completed).map(processTask)
     : [];
 
-  async function toggleTaskCheckpoint(taskId, field, currentVal) {
-    const task = tasks.find(t => t.id === taskId);
-    if (!task) return;
-    const updated = !currentVal;
-    const other = field === 'topicStudied' ? task.writtenToNotebook : task.topicStudied;
-    const done = updated && (other || false);
-    await updateTask(taskId, {
-      [field]: updated,
-      completed: done,
-      ...(done ? { completedAt: new Date().toISOString() } : {})
-    });
-  }
-
-  async function toggleTaskCompletion(taskId, current) {
-    await updateTask(taskId, {
-      completed: !current,
-      completedAt: !current ? new Date().toISOString() : null,
-      topicStudied: !current,
-      writtenToNotebook: !current,
-    });
-  }
-
-  async function handleNotesBlur(taskId, notes) {
-    await updateTask(taskId, { notes });
+  async function toggleProgress(taskId, field, currentValue) {
+    setProgressError(false);
+    try {
+      await setTaskProgress(taskId, field, !currentValue);
+    } catch (error) {
+      console.error('Could not update task progress:', error);
+      setProgressError(true);
+    }
   }
 
   async function handleDeleteTask(taskId) {
@@ -80,6 +65,7 @@ export default function WeeklyTasks() {
   return (
     <div className="animate-fade-in" style={{ maxWidth: 1100, margin: '0 auto', paddingBottom: '3rem' }}>
 
+      {progressError && <p role="alert">Couldn’t confirm the task update. Reconnect and refresh to check its progress.</p>}
       {/* Page header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -192,8 +178,8 @@ export default function WeeklyTasks() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {backlogTasks.map(task => (
                   <TaskCard key={task.id} task={task} isBacklog
-                    onToggleCheckpoint={toggleTaskCheckpoint}
-                    onNotesBlur={handleNotesBlur}
+                    onToggleCheckpoint={toggleProgress}
+                    onNotesBlur={updateTaskNotes}
                     onDelete={handleDeleteTask}
                   />
                 ))}
@@ -222,8 +208,8 @@ export default function WeeklyTasks() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {pendingTasks.map(task => (
                 <TaskCard key={task.id} task={task} isBacklog={false}
-                  onToggleCheckpoint={toggleTaskCheckpoint}
-                  onNotesBlur={handleNotesBlur}
+                  onToggleCheckpoint={toggleProgress}
+                  onNotesBlur={updateTaskNotes}
                   onDelete={handleDeleteTask}
                 />
               ))}
@@ -243,7 +229,7 @@ export default function WeeklyTasks() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.6rem' }}>
               {completedTasks.map(task => (
                 <div key={task.id}
-                  onClick={() => toggleTaskCompletion(task.id, task.completed)}
+                  onClick={() => toggleProgress(task.id, 'completed', task.completed)}
                   style={{
                     display: 'flex', alignItems: 'center', gap: '0.75rem',
                     padding: '0.75rem 0.9rem',
@@ -369,7 +355,7 @@ function TaskCard({ task, onToggleCheckpoint, onNotesBlur, onDelete, isBacklog }
 function CheckpointPill({ label, icon, checked, onClick }) {
   const [hovered, setHovered] = useState(false);
   return (
-    <button onClick={onClick}
+    <button onClick={onClick} aria-pressed={checked}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{

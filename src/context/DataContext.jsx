@@ -163,18 +163,10 @@ function AccountData({ currentUser, children }) {
     return newTaskObj;
   };
 
-  const updateTask = async (taskId, updateData) => {
-    await updateDoc(doc(db, 'tasks', taskId), updateData);
-    
-    const original = planner.find('tasks', taskId);
-    if (!original) return;
-    const updated = { ...original, ...updateData };
-    planner.writeLocal('tasks', updated);
-    if (original.completed || original.isCustom || updateData.completed !== true) return;
-    const course = planner.find('courses', original.courseId);
-    if (course && (!course.latestTaskId || course.latestTaskId === taskId)) {
-      await planner.generate(course, studyWeek(), [updated]);
-    }
+  const updateTaskNotes = async (taskId, notes) => {
+    await updateDoc(doc(db, 'tasks', taskId), { notes });
+    const current = planner.find('tasks', taskId);
+    if (current) planner.writeLocal('tasks', { ...current, notes });
   };
 
   const deleteTask = async (taskId) => {
@@ -230,7 +222,8 @@ function AccountData({ currentUser, children }) {
       addTimetableItem,
       deleteTimetableItem,
       addCustomTask,
-      updateTask,
+      updateTaskNotes,
+      setTaskProgress: planner.setTaskProgress,
       deleteTask,
       addStudySession,
       wipeOldData
