@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownsStored() {
+      return request.auth != null && resource.data.userId == request.auth.uid;
+    }
+
+    function ownsIncoming() {
+      return request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Firebase Auth supplies the UID. Compare the complete ID segment as a literal.
+    function ownedTarget(kind, id) {
+      let parts = id.split(':');
+      return request.auth != null && parts[0] == request.auth.uid && (
+        (kind == 'tasks' && parts.size() == 3 && parts[1].size() > 0 &&
+          parts[2].matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')) ||
+        (kind == 'study_sessions' && parts.size() == 2 &&
+          parts[1].matches('[0-9a-f]{32}'))
+      );
+    }
+
+    match /{kind}/{id} {
+      function supported() {
+        return kind in ['courses', 'timetable', 'tasks', 'study_sessions'];
+      }
+
+      allow list, delete: if supported() && ownsStored();
+      allow get: if supported() && (
+        (resource == null && ownedTarget(kind, id)) ||
+        (resource != null && ownsStored())
+      );
+      // Preserve auto-ID custom tasks and legacy records; reserve deterministic IDs for their owner.
+      allow create: if supported() && ownsIncoming() && (
+        kind in ['courses', 'timetable'] || !id.matches('.*:.*') || ownedTarget(kind, id)
+      );
+      allow update: if supported() && ownsStored() && ownsIncoming();
+    }
+  }
+}
