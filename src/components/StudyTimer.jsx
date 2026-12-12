@@ -14,9 +14,20 @@ const PRESET_OPTIONS = [
 ];
 
 export default function StudyTimer() {
-  const { courses, loading, error, retry } = usePlanningScreen('timer');
+  const { courses: allCourses, loading, error, retry } = usePlanningScreen('timer');
+  const courses = React.useMemo(() => allCourses.filter(course => !course.deleting), [allCourses]);
+  const courseLabels = React.useMemo(() => {
+    const names = new Set();
+    const duplicates = new Set();
+    for (const { name } of courses) {
+      if (names.has(name)) duplicates.add(name);
+      names.add(name);
+    }
+    return courses.map(course => duplicates.has(course.name) ? course.name + ' · ' + course.id : course.name);
+  }, [courses]);
   const {
-    isActive, displaySeconds, selectedCourse, selectedCourseColor, goalMinutes,
+    isActive, displaySeconds, selectedCourse, selectedCourseId, selectedCourseColor, goalMinutes,
+    hasUnsavedSession, draftIssue, canConfigure,
     startTimer, pauseTimer, resetTimer, saveSession, setCourse, setGoalMinutes
   } = useTimer();
 
@@ -26,17 +37,15 @@ export default function StudyTimer() {
 
   // Auto-select first course once courses load
   React.useEffect(() => {
-    if (!selectedCourse && courses.length > 0) {
-      setCourse(courses[0].name, courses[0].color || '#EF0107');
+    if (!loading && !error && !hasUnsavedSession && !selectedCourseId && courses.length) {
+      setCourse(courses[0]);
     }
-  }, [courses, selectedCourse, setCourse]);
+  }, [courses, loading, error, hasUnsavedSession, selectedCourseId, setCourse]);
 
   // ── Handlers ────────────────────────────────────────────────────────────
 
   function handleCourseChange(e) {
-    const name = e.target.value;
-    const course = courses.find(c => c.name === name);
-    setCourse(name, course?.color || '#EF0107');
+    setCourse(courses.find(course => course.id === e.target.value));
   }
 
   function handleGoalSelectChange(e) {
@@ -66,7 +75,7 @@ export default function StudyTimer() {
   }
 
   function handleReset() {
-    if (displaySeconds === 0 && !isActive) return; // nothing to reset
+    if (!hasUnsavedSession) return;
     const confirmed = window.confirm('Are you sure you want to restart the timer? Your unsaved progress will be lost.');
     if (!confirmed) return;
     setSaved(false);
@@ -80,6 +89,8 @@ export default function StudyTimer() {
     if (!result.ok) {
       if (result.reason === 'too_short') alert('Session is too short to save (minimum 1 minute).');
       else if (result.reason === 'no_course') alert('Please select a course first.');
+      else if (result.reason === 'stale_draft') alert('This timer belongs to an unavailable course or semester. Discard the draft to start again.');
+      else if (result.reason === 'draft_changed') alert('Another tab changed this timer. Review the current session before saving.');
       else alert('Failed to save session. Please try again.');
       return;
     }
@@ -126,7 +137,7 @@ export default function StudyTimer() {
   // The value shown in the dropdown
   const dropdownValue = showCustomInput ? -1 : goalMinutes;
 
-  const canSave = displaySeconds >= 60 && !isActive;
+  const canSave = displaySeconds >= 60 && !isActive && !!selectedCourseId && !draftIssue;
 
   return (
     <div
@@ -135,6 +146,13 @@ export default function StudyTimer() {
     >
 
       {error && <PlanningError retry={retry} />}
+      {draftIssue && <div role="alert" className="card" style={{ maxWidth: 480, marginBottom: '1rem' }}>
+        <p>{draftIssue}</p>
+        <button onClick={handleReset}>Discard draft</button>
+      </div>}
+      {!draftIssue && hasUnsavedSession && !selectedCourseId && !loading && (
+        <p role="status">Choose the course for this session before saving.</p>
+      )}
       {/* ── Config Card (hidden while active) ── */}
       {!isActive && (
         <div className="animate-fade-in" style={{ width: '100%', maxWidth: 480, marginBottom: '2.5rem' }}>
@@ -151,7 +169,9 @@ export default function StudyTimer() {
                 </span>
               ) : (
                 <select
-                  value={selectedCourse}
+                  aria-label="Study course"
+                  value={selectedCourseId}
+                  disabled={!!draftIssue}
                   onChange={handleCourseChange}
                   style={{
                     flex: 1, border: 'none', background: 'transparent',
@@ -161,8 +181,9 @@ export default function StudyTimer() {
                     fontFamily: "'Inter', sans-serif", letterSpacing: '-0.01em'
                   }}
                 >
-                  {courses.map(c => (
-                    <option key={c.id} value={c.name}>{c.name}</option>
+                  {!selectedCourseId && <option value="">Select a course</option>}
+                  {courses.map((c, index) => (
+                    <option key={c.id} value={c.id}>{courseLabels[index]}</option>
                   ))}
                 </select>
               )}
@@ -183,6 +204,8 @@ export default function StudyTimer() {
               <Clock size={20} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 180, flexWrap: 'wrap' }}>
                 <select
+                  aria-label="Session goal"
+                  disabled={!canConfigure}
                   value={dropdownValue}
                   onChange={handleGoalSelectChange}
                   style={{
@@ -293,8 +316,8 @@ export default function StudyTimer() {
             border: '1px solid var(--bg-tertiary)',
             background: 'var(--bg-secondary)',
             color: 'var(--text-secondary)',
-            cursor: displaySeconds === 0 && !isActive ? 'not-allowed' : 'pointer',
-            opacity: displaySeconds === 0 && !isActive ? 0.4 : 1,
+            cursor: !hasUnsavedSession ? 'not-allowed' : 'pointer',
+            opacity: !hasUnsavedSession ? 0.4 : 1,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             transition: 'all 0.2s',
             boxShadow: '0 4px 12px rgba(0,0,0,0.05)'
@@ -306,6 +329,7 @@ export default function StudyTimer() {
         {/* Play / Pause */}
         <button
           onClick={handleToggle}
+          disabled={!isActive && !canConfigure}
           title={isActive ? 'Pause' : 'Start'}
           style={{
             width: 80, height: 80, borderRadius: '50%', padding: 0, border: 'none',

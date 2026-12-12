@@ -50,7 +50,8 @@ export default function Analytics() {
   const selected = summary.byWeek.get(chosenWeek) ?? summary.weeks.at(-1);
   const courseData = selected?.courses ?? [];
   const weeklyHours = selected?.hours ?? 0;
-  const topCourse = courseData[0];
+  const assignedCourses = courseData.filter(course => !course.unassigned);
+  const topCourse = assignedCourses[0];
 
   return (
     <div className="animate-fade-in">
@@ -115,14 +116,14 @@ export default function Analytics() {
             <StatCard
               label="Selected Week"
               value={`${weeklyHours.toFixed(1)}h`}
-              sub={`${courseData.length} courses`}
+              sub={`${assignedCourses.length} courses`}
               icon={<TrendingUp size={20} />}
               color="#8b5cf6"
             />
             {topCourse && (
               <StatCard
                 label="Top Course for Selected Week"
-                value={topCourse.name}
+                value={topCourse.label}
                 sub={`${Number(topCourse.hours.toFixed(2))}h logged`}
                 icon={<BookOpen size={20} />}
                 color="#06b6d4"
@@ -163,6 +164,11 @@ export default function Analytics() {
                 Course Breakdown
               </h3>
 
+              {courseData.some(course => course.unassigned) && (
+                <p className="text-muted" style={{ marginBottom: '1rem' }}>
+                  Unassigned history includes sessions whose original course could not be identified. Their hours count toward weekly and all-time totals.
+                </p>
+              )}
               {courseData.length === 0 ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 200, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                   No sessions recorded for this week.
@@ -173,7 +179,7 @@ export default function Analytics() {
                     <BarChart data={courseData} margin={{ top: 5, right: 5, bottom: 35, left: -20 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--bg-tertiary)" vertical={false} />
                       <XAxis
-                        dataKey="name"
+                        dataKey="label"
                         stroke="var(--text-secondary)"
                         tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
                         interval={0}
@@ -184,7 +190,7 @@ export default function Analytics() {
                       <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
                       <Bar dataKey="hours" radius={[5, 5, 0, 0]}>
                         {courseData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          <Cell key={entry.key} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -203,11 +209,11 @@ export default function Analytics() {
                   {courseData.map((data, idx) => {
                     const pct = weeklyHours > 0 ? Math.round((data.hours / weeklyHours) * 100) : 0;
                     return (
-                      <div key={data.name}>
+                      <div key={data.key}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.3rem', fontSize: '0.82rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: COLORS[idx % COLORS.length], flexShrink: 0 }} />
-                            <span style={{ fontWeight: 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 110 }}>{data.name}</span>
+                            <span title={data.label} style={{ fontWeight: 500, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{data.label}</span>
                           </div>
                           <span style={{ color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>{Number(data.hours.toFixed(2))}h</span>
                         </div>

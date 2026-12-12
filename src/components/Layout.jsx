@@ -240,6 +240,7 @@ export default function Layout() {
     const result = await saveSession();
     if (!result.ok) {
       if (result.reason === 'too_short') alert('Minimum 1 minute to save.');
+      else if (result.reason === 'stale_draft') navigate('/timer');
       else if (result.reason === 'no_course') alert('No course selected.');
       else alert('Couldn’t save this session. Your timer is ready to retry.');
     }

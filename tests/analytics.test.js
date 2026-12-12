@@ -28,3 +28,25 @@ test('undated sessions contribute to all-time totals only, and unnamed courses s
   assert.equal(summary.weeks[0].courses[0].name, 'Unknown');
   assert.deepEqual(summarizeSessions([]).weeks, []);
 });
+
+test('same-name courses and unassigned history stay separate while renames share one total', () => {
+  const row = (date, courseId, semesterId, courseName, durationSeconds) =>
+    ({ date, courseId, semesterId, courseName, durationSeconds });
+  const summary = summarizeSessions([
+    row('2026-12-15', 'a', 'winter', 'Mechanics', 200),
+    row('2026-12-14', 'a', 'winter', 'Physics', 150),
+    row('2026-12-14', 'b', 'spring', 'Physics', 250),
+    row('2026-12-15', null, null, 'Physics', 360),
+    row('2026-12-16', null, null, 'Chemistry', 90),
+  ]);
+  assert.equal(summary.totalSeconds, 1050);
+  assert.deepEqual(summary.weeks[0].courses.map(c => [c.name, c.seconds]), [
+    ['Unassigned history', 450], ['Mechanics', 350], ['Physics', 250],
+  ]);
+});
+
+test('same-name course bars identify their semesters', () => {
+  const row = (courseId, semesterName) => ({ date: '2026-12-14', courseName: 'Physics', durationSeconds: 60, courseId, semesterId: courseId, semesterName });
+  const { courses } = summarizeSessions([row('a','Fall'), row('b','Spring')]).weeks[0];
+  assert.deepEqual(courses.map(course => course.label), ['Physics · Fall', 'Physics · Spring']);
+});

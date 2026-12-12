@@ -11,6 +11,21 @@
     ]},
     {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
       {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"courseId","order":"ASCENDING"},{"fieldPath":"weekStart","order":"ASCENDING"}
+    ]},
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"semesterId","order":"ASCENDING"},{"fieldPath":"weekStart","order":"ASCENDING"}
+    ]},
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"semesterId","order":"ASCENDING"},{"fieldPath":"completed","order":"ASCENDING"},{"fieldPath":"weekStart","order":"DESCENDING"}
+    ]},
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"semesterId","order":"ASCENDING"},{"fieldPath":"courseId","order":"ASCENDING"},{"fieldPath":"weekStart","order":"DESCENDING"}
+    ]},
+    {"collectionGroup":"tasks","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"semesterId","order":"ASCENDING"},{"fieldPath":"courseId","order":"ASCENDING"},{"fieldPath":"weekStart","order":"ASCENDING"}
+    ]},
+    {"collectionGroup":"study_sessions","queryScope":"COLLECTION","fields":[
+      {"fieldPath":"userId","order":"ASCENDING"},{"fieldPath":"semesterId","order":"ASCENDING"},{"fieldPath":"durationSeconds","order":"ASCENDING"}
     ]}
   ],
   "fieldOverrides": []

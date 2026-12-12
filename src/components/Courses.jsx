@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
-import { usePlanningScreen, PlanningError } from '../context/DataContext';
-import { BookOpen, Plus, Trash2, Edit2, AlertTriangle, Save, X, CheckCircle2 } from 'lucide-react';
+import { useData, usePlanningScreen, PlanningError } from '../context/DataContext';
+import { BookOpen, Plus, Trash2, Edit2, AlertTriangle, Save } from 'lucide-react';
+import CourseSemesters from './CourseSemesters';
 
 export default function Courses() {
+  const { semester } = useData();
+  return <CoursesScreen key={semester?.id ?? 'legacy'} semester={semester} />;
+}
+
+function CoursesScreen({ semester }) {
   const { courses, loading, addCourse, updateCourse, deleteCourse, wipeOldData, error, retry } = usePlanningScreen('courses');
+  const [view, setView] = useState('active');
 
   const [newCourse, setNewCourse] = useState({ name: '', color: '#EF0107', generateTasks: true });
   const [editingId, setEditingId] = useState(null);
@@ -37,8 +44,9 @@ export default function Courses() {
   }
 
   async function handleWipeOldData() {
-    if (!window.confirm('WARNING: This will delete ALL timetable entries and weekly tasks permanently.')) return;
-    try { await wipeOldData(); alert('All old data wiped.'); }
+    const scope = semester ? ` in “${semester.name}”` : ' in your current planner';
+    if (!window.confirm(`Permanently delete all timetable entries and weekly tasks${scope}?`)) return;
+    try { await wipeOldData(); alert(`Timetable entries and tasks${scope} were deleted.`); }
     catch (err) { console.error(err); alert('Failed to wipe data.'); }
   }
 
@@ -55,7 +63,7 @@ export default function Courses() {
           <p style={{ color: 'var(--text-secondary)', fontWeight: 500, fontSize: '1rem' }}>Create and organise your subjects</p>
         </div>
 
-        <button
+        {view === 'active' && <button
           onClick={handleWipeOldData}
           style={{
             display: 'flex', alignItems: 'center', gap: '0.5rem',
@@ -69,12 +77,12 @@ export default function Courses() {
           onMouseEnter={e => { e.currentTarget.style.background = 'var(--danger)'; e.currentTarget.style.color = '#fff'; e.currentTarget.style.borderColor = 'var(--danger)'; }}
           onMouseLeave={e => { e.currentTarget.style.background = 'color-mix(in srgb, var(--danger) 8%, transparent)'; e.currentTarget.style.color = 'var(--danger)'; e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--danger) 25%, transparent)'; }}
         >
-          <AlertTriangle size={15} /> Wipe Old Data
-        </button>
+          <AlertTriangle size={15} /> Wipe Old Data{semester ? ` · ${semester.name}` : ''}
+        </button>}
       </div>
 
-      {/* Two-column grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '1.5rem', alignItems: 'start' }}>
+      <CourseSemesters semester={semester} view={view} onView={setView} />
+      {view === 'active' && <div className="active-course-grid">
 
         {/* ── Add Course Panel ── */}
         <div className="db-panel" style={{ position: 'sticky', top: '1.5rem' }}>
@@ -236,7 +244,7 @@ export default function Courses() {
           )}
         </div>
 
-      </div>
+      </div>}
     </div>
   );
 }

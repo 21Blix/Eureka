@@ -4,19 +4,70 @@ service cloud.firestore {
     function ownsStored() {
       return request.auth != null && resource.data.userId == request.auth.uid;
     }
-
     function ownsIncoming() {
       return request.auth != null && request.resource.data.userId == request.auth.uid;
     }
+    function prefPath() {
+      return /databases/$(database)/documents/semesterPrefs/$(request.auth.uid);
+    }
+    function termPath(id) {
+      return /databases/$(database)/documents/semesters/$(id);
+    }
+    function activeAfter(id) {
+      let term = getAfter(termPath(id)).data;
+      return term.userId == request.auth.uid && term.status == 'active';
+    }
+    function activeRecord(data) {
+      let pref = getAfter(prefPath()).data;
+      return pref.status == 'ready' && data.semesterId == pref.activeSemesterId && activeAfter(data.semesterId);
+    }
+    function validCourse(id, term) {
+      let course = getAfter(/databases/$(database)/documents/courses/$(id)).data;
+      return course.userId == request.auth.uid && course.semesterId == term;
+    }
+    function liveCourse(id, term) {
+      return validCourse(id, term) &&
+        getAfter(/databases/$(database)/documents/courses/$(id)).data.get('deleting', false) != true;
+    }
 
-    // Firebase Auth supplies the UID. Compare the complete ID segment as a literal.
+    match /semesterPrefs/{uid} {
+      function self() { return request.auth != null && request.auth.uid == uid; }
+      function archivedAfter(id) {
+        let term = getAfter(termPath(id)).data;
+        return term.userId == uid && term.status == 'archived';
+      }
+      allow get: if self();
+      allow create: if self() && request.resource.data.status == 'migrating' &&
+        activeAfter(request.resource.data.activeSemesterId);
+      allow update: if self() && activeAfter(request.resource.data.activeSemesterId) && (
+        (resource.data.status == 'migrating' && request.resource.data.status in ['migrating', 'ready'] &&
+          resource.data.activeSemesterId == request.resource.data.activeSemesterId) ||
+        (resource.data.status == 'ready' && request.resource.data.status == 'ready' &&
+          resource.data.activeSemesterId != request.resource.data.activeSemesterId &&
+          archivedAfter(resource.data.activeSemesterId))
+      );
+    }
+    match /semesters/{id} {
+      function nextActive() { return getAfter(prefPath()).data.activeSemesterId == id; }
+      allow get, list: if ownsStored();
+      allow create: if ownsIncoming() && request.resource.data.status == 'active' && nextActive() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() <= 120;
+      allow update: if ownsStored() && ownsIncoming() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resumeWeek']) && (
+          (resource.data.status == 'active' && request.resource.data.status == 'archived' &&
+            get(prefPath()).data.activeSemesterId == id && !nextActive()) ||
+          (resource.data.status == 'archived' && request.resource.data.status == 'active' && nextActive())
+        );
+    }
+
     function ownedTarget(kind, id) {
       let parts = id.split(':');
       return request.auth != null && parts[0] == request.auth.uid && (
         (kind == 'tasks' && parts.size() == 3 && parts[1].size() > 0 &&
           parts[2].matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')) ||
-        (kind == 'study_sessions' && parts.size() == 2 &&
-          parts[1].matches('[0-9a-f]{32}'))
+        (kind == 'study_sessions' && parts.size() == 2 && parts[1].matches('[0-9a-f]{32}')) ||
+        (kind == 'courses' && parts.size() == 3 && parts[1] == 'carry' && parts[2].matches('[0-9a-f]{64}'))
       );
     }
 
@@ -24,17 +75,49 @@ service cloud.firestore {
       function supported() {
         return kind in ['courses', 'timetable', 'tasks', 'study_sessions'];
       }
-
-      allow list, delete: if supported() && ownsStored();
+      function legacy() { return !existsAfter(prefPath()); }
+      function validLink(data) {
+        let courseId = data.get('courseId', null);
+        return kind == 'courses' ||
+          (courseId == null && kind == 'tasks' && data.get('isCustom', false)) ||
+          (courseId is string && liveCourse(courseId, data.semesterId));
+      }
+      function migrating() {
+        return exists(prefPath()) && get(prefPath()).data.status == 'migrating';
+      }
+      function migrateRecord() {
+        let incoming = request.resource.data;
+        let active = get(prefPath()).data.activeSemesterId;
+        return migrating() && (
+          (kind != 'study_sessions' && incoming.semesterId == active &&
+            incoming.diff(resource.data).affectedKeys().hasOnly(['semesterId'])) ||
+          (kind == 'tasks' && incoming.semesterId == active &&
+            incoming.diff(resource.data).affectedKeys().hasOnly(['semesterId','completed']) &&
+            incoming.completed == (resource.data.get('completed', false) == true ||
+              (resource.data.get('topicStudied', false) == true && resource.data.get('writtenToNotebook', false) == true))) ||
+          (kind == 'study_sessions' && incoming.diff(resource.data).affectedKeys().hasOnly(['semesterId','courseId']) && (
+            (incoming.semesterId == null && incoming.courseId == null) ||
+            (incoming.semesterId == active && validCourse(incoming.courseId, active))
+          ))
+        );
+      }
+      function permittedId() {
+        return kind == 'timetable' || (kind == 'courses' && !id.matches('.*:carry:.*')) ||
+          !id.matches('.*:.*') || ownedTarget(kind, id);
+      }
+      allow list: if supported() && ownsStored();
       allow get: if supported() && (
-        (resource == null && ownedTarget(kind, id)) ||
-        (resource != null && ownsStored())
+        (resource == null && ownedTarget(kind, id)) || (resource != null && ownsStored())
       );
-      // Preserve auto-ID custom tasks and legacy records; reserve deterministic IDs for their owner.
-      allow create: if supported() && ownsIncoming() && (
-        kind in ['courses', 'timetable'] || !id.matches('.*:.*') || ownedTarget(kind, id)
+      allow create: if supported() && ownsIncoming() && permittedId() &&
+        (legacy() || (activeRecord(request.resource.data) && validLink(request.resource.data)));
+      allow update: if supported() && ownsStored() && ownsIncoming() && (
+        legacy() || migrateRecord() || (
+          activeRecord(resource.data) && resource.data.semesterId == request.resource.data.semesterId &&
+          validLink(request.resource.data)
+        )
       );
-      allow update: if supported() && ownsStored() && ownsIncoming();
+      allow delete: if supported() && ownsStored() && (legacy() || activeRecord(resource.data));
     }
   }
 }

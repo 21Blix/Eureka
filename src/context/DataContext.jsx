@@ -1,10 +1,12 @@
-import React, { createContext, useContext, useState, useEffect, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useMemo, useState, useEffect, useSyncExternalStore } from 'react';
 import { db } from '../firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, runTransaction, Timestamp } from 'firebase/firestore';
+import { onSnapshot, getDoc, collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, runTransaction, Timestamp } from 'firebase/firestore';
 import { useAuth } from './AuthContext';
 import { createSessionHistory, changedFields } from './data-cache';
 import { studyWeek, createOnce } from './retry-safe';
 
+import { initializeSemester, switchSemester, carryCourse } from './semesters';
+import { semesterViews } from './semester-views';
 import { createPlanner } from './planning';
 
 const DataContext = createContext();
@@ -29,7 +31,7 @@ export function usePlanningScreen(screen, selectedWeek, pages = 0) {
   const today = studyWeek(now);
   const day = now.toLocaleDateString('en-US', { weekday: 'long' });
   const week = selectedWeek || today;
-  const key = [screen, week, day, pages].join('/');
+  const key = [data.semester?.id, screen, week, day, pages].join('/');
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState({});
   useEffect(() => {
@@ -70,11 +72,61 @@ export function PlanningError({ retry }) {
 
 export function DataProvider({ children }) {
   const { currentUser } = useAuth();
-  return <AccountData key={currentUser?.uid ?? 'signed-out'} currentUser={currentUser}>{children}</AccountData>;
+  return <SemesterAccount key={currentUser?.uid ?? 'signed-out'} currentUser={currentUser}>{children}</SemesterAccount>;
 }
 
-function AccountData({ currentUser, children }) {
-  const [planner] = useState(() => createPlanner(db, currentUser?.uid));
+function SemesterAccount({ currentUser, children }) {
+  const uid = currentUser?.uid;
+  const [state, setState] = useState({});
+  const [attempt, retry] = useState(0);
+  const [resuming, setResuming] = useState(false);
+  useEffect(() => {
+    if (!uid) return;
+    let version = 0;
+    setState({});
+    let activeId;
+    const stop = onSnapshot(doc(db, 'semesterPrefs', uid), { includeMetadataChanges: true }, async snap => {
+      // A missing cached preference is insufficient to select the legacy account-wide queries.
+      if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+      const id = snap.data()?.activeSemesterId;
+      if (id && id === activeId && snap.data().status === 'ready') return;
+      activeId = snap.data()?.status === 'ready' ? id : null;
+      const token = ++version;
+      const pref = snap.data();
+      if (!pref || pref.status === 'migrating') {
+        setState({ ready: !pref, migrating: !!pref });
+        return;
+      }
+      try {
+        const term = await getDoc(doc(db, 'semesters', pref.activeSemesterId));
+        if (term.data()?.status !== 'active') throw Error('Active semester unavailable.');
+        if (token === version) setState({ ready: true, semester: { ...term.data(), id: term.id } });
+      } catch (error) { if (token === version) setState({ error }); }
+    }, error => setState({ error }));
+    return () => { version++; stop(); };
+  }, [uid, attempt]);
+  async function setup(name) {
+    setResuming(true);
+    try { return await initializeSemester(db, uid, name); }
+    catch (error) {
+      setState(s => ({ ...s, error }));
+      throw error;
+    } finally { setResuming(false); }
+  }
+  if (uid && !state.ready) {
+    if (state.migrating) return <main><h1>Setting up your semester</h1><p>Your progress is saved between batches.</p>
+      <button disabled={resuming} onClick={() => setup('').catch(() => {})}>{resuming ? 'Setting up…' : 'Resume setup'}</button>{state.error && <p role="alert">{state.error.message}</p>}</main>;
+    if (state.error) return <PlanningError retry={() => retry(n => n + 1)} />;
+    return <p role="status">Loading semester…</p>;
+  }
+  return <AccountData setup={setup} currentUser={currentUser} semester={state.semester ?? null}>{children}</AccountData>;
+}
+
+function AccountData({ currentUser, semester, setup, children }) {
+  const uid = currentUser?.uid;
+  const planner = useMemo(() => createPlanner(db, uid, undefined, semester), [uid, semester]);
+  const views = useMemo(() => uid && semesterViews(db, uid), [uid]);
+  const termFields = semester ? { semesterId: semester.id } : {};
   const [studySessions, setStudySessions] = useState([]);
   const [history] = useState(() => createSessionHistory(async () => {
     const sessionsQuery = query(collection(db, 'study_sessions'), where('userId', '==', currentUser.uid));
@@ -86,6 +138,7 @@ function AccountData({ currentUser, children }) {
   const addCourse = async (courseFields) => {
     const docData = {
       ...courseFields,
+      ...termFields,
       userId: currentUser.uid,
       createdAt: Timestamp.now()
     };
@@ -123,13 +176,14 @@ function AccountData({ currentUser, children }) {
   const addTimetableItem = async (itemFields) => {
     const docData = {
       ...itemFields,
+      ...termFields,
       userId: currentUser.uid,
       createdAt: Timestamp.now()
     };
     const docRef = doc(collection(db, 'timetable'));
     await runTransaction(db, async tx => {
       const course = await tx.get(doc(db, 'courses', itemFields.courseId));
-      if (!course.exists() || course.data().deleting || course.data().userId !== currentUser.uid) {
+      if (!course.exists() || course.data().deleting || (course.data().semesterId ?? null) !== (semester?.id ?? null) || course.data().userId !== currentUser.uid) {
         throw new Error('This course is unavailable.');
       }
       tx.set(docRef, docData);
@@ -147,6 +201,7 @@ function AccountData({ currentUser, children }) {
   // ─── TASKS CRUD ───────────────────────────────────────────────
   const addCustomTask = async (courseName) => {
     const docData = {
+      ...termFields,
       userId: currentUser.uid,
       courseName: courseName,
       weekStart: studyWeek(),
@@ -196,6 +251,7 @@ function AccountData({ currentUser, children }) {
 
   const addStudySession = async (sessionId, sessionFields) => {
     const ref = doc(db, 'study_sessions', sessionId);
+    if ((sessionFields.semesterId ?? null) !== (semester?.id ?? null)) throw Error('The timer belongs to another semester.');
     const fields = { ...sessionFields, userId: currentUser.uid, createdAt: Timestamp.now() };
     const saved = await runTransaction(db, tx => createOnce(tx, ref, fields));
     const session = { ...saved, id: sessionId };
@@ -205,14 +261,29 @@ function AccountData({ currentUser, children }) {
 
   // WIPE DATA
   const wipeOldData = async () => {
+    const courses = await getDocs(query(collection(db, 'courses'), where('userId','==',currentUser.uid),
+      ...(semester ? [where('semesterId', '==', semester.id)] : [])));
+    // Legacy pointers can reference random IDs. Clear them while the targets still exist.
+    await Promise.all(courses.docs.filter(d => d.data().latestTaskId).map(async d => {
+      await updateDoc(d.ref, { latestTaskId: null });
+      planner.writeLocal('courses', { ...d.data(), id: d.id, latestTaskId: null });
+    }));
     await planner.clearScoped('timetable');
     await planner.clearScoped('tasks');
-    const courses = await getDocs(query(collection(db, 'courses'), where('userId','==',currentUser.uid)));
-    await Promise.all(courses.docs.map(d => planner.generate({ ...d.data(), id:d.id }, studyWeek(), [], true)));
+    await Promise.all(courses.docs.map(d => planner.generate({ ...d.data(), id:d.id, latestTaskId:null }, studyWeek(), [], true)));
   };
 
   return (
     <DataContext.Provider value={{
+      ...views, semester,
+      initializeSemester: setup,
+      archiveSemester: options => switchSemester(db, uid, semester.id, options),
+      carryCourse: async id => {
+        const copy = await carryCourse(db, uid, id, semester.id);
+        planner.writeLocal('courses', copy);
+        await planner.generate(copy, studyWeek(), [], !copy.latestTaskId);
+        return copy;
+      },
       planner,
       studySessions,
       loadStudySessions: history.load,

@@ -45,11 +45,11 @@ export function createPlanningCache() {
   };
 }
 
-export function createPlanner(db, uid, read = getDocsFromServer) {
+export function createPlanner(db, uid, read = getDocsFromServer, semester = null) {
   const cache = createPlanningCache();
   const pendingProgress = new Map();
   function scoped(name, ...filters) {
-    return query(collection(db, name), where('userId', '==', uid), ...filters);
+    return query(collection(db, name), where('userId', '==', uid), ...(semester ? [where('semesterId', '==', semester.id)] : []), ...filters);
   }
   async function fetchPage(name, ...filters) {
     const snap = await read(scoped(name, ...filters));
@@ -146,13 +146,13 @@ export function createPlanner(db, uid, read = getDocsFromServer) {
     return latestTasks(peers.rows.filter(r => r.id !== exclude)).get(courseId);
   }
   async function generate(course, today, visible = [], newCourse = false) {
-    if (course.deleting || course.generateTasks === false) return;
+    if ((course.semesterId ?? null) !== (semester?.id ?? null) || course.deleting || course.generateTasks === false) return;
     let latest = visible.find(t => t.id === course.latestTaskId);
-    if (latest && (!latest.completed || latest.weekStart >= today)) return;
+    if (latest && !(semester?.resumeWeek > latest.weekStart) && (!latest.completed || latest.weekStart >= today)) return;
     if (!course.latestTaskId && !newCourse) latest = await latestForCourse(course.id);
     const task = await runTransaction(db, tx => reconcileCourse(tx, {
       courseRef: doc(db, 'courses', course.id), courseId: course.id,
-      taskRef: id => doc(db, 'tasks', id), uid, today, now: Timestamp.now(), latest,
+      semesterRef: semester && doc(db, 'semesters', semester.id), taskRef: id => doc(db, 'tasks', id), uid, today, now: Timestamp.now(), latest,
     }));
     if (task) {
       const generated = task.id !== course.latestTaskId && task.id !== latest?.id;

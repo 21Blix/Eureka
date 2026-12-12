@@ -1,154 +1,132 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useAuth } from './AuthContext';
 import { useData } from './DataContext';
+import { hasTimerDraft, resolveTimerCourse } from './timer-draft';
 
 const TimerContext = createContext(null);
-
 const LS_KEY = 'eureka-timer-state';
 
-function newSessionId() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+function freshTimer() {
+  const sessionId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
     byte.toString(16).padStart(2, '0')
   ).join('');
+  return { sessionId, accumulatedSeconds: 0, startTimestamp: null, goalMinutes: 0 };
 }
 
-function loadFromStorage(key) {
-  if (!key) return null;
+function elapsed(draft) {
+  return (draft.accumulatedSeconds ?? 0) + (draft.startTimestamp == null ? 0 :
+    Math.max(0, Math.floor((Date.now() - draft.startTimestamp) / 1000)));
+}
+
+function readDraft(key) {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(LS_KEY));
-  } catch {
-    return null;
-  }
+    return key ? JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(LS_KEY)) : null;
+  } catch { return null; }
 }
 
 export function TimerProvider({ children }) {
   const { currentUser } = useAuth();
+  const { planner, semester, addStudySession } = useData();
+  const semesterId = semester?.id ?? null;
   const storageKey = currentUser ? LS_KEY + ':' + currentUser.uid : null;
-  const [saved] = useState(() => loadFromStorage(storageKey));
-  const [sessionId, setSessionId] = useState(() => saved?.sessionId ?? newSessionId());
+  const [initial] = useState(() => readDraft(storageKey));
+  const [draft, setDraft] = useState(() => ({ ...freshTimer(), ...initial }));
   const saving = useRef(null);
-  const { addStudySession } = useData();
+  const [displaySeconds, setDisplaySeconds] = useState(() => elapsed(draft));
+  const hasUnsavedSession = hasTimerDraft(draft);
+  const isActive = draft.startTimestamp != null;
+  useSyncExternalStore(planner.cache.subscribe, planner.cache.version);
+  const courses = planner.cache.get('courses')?.rows;
+  const { course, issue: draftIssue } = resolveTimerCourse(draft, semesterId, courses);
 
-  // accumulatedSeconds = total seconds before current run segment
-  const [accumulatedSeconds, setAccumulatedSeconds] = useState(saved?.accumulatedSeconds ?? 0);
-  // startTimestamp = Date.now() ms when timer last started; null when paused
-  const [startTimestamp, setStartTimestamp] = useState(saved?.startTimestamp ?? null);
-  const [selectedCourse, setSelectedCourse] = useState(saved?.selectedCourse ?? '');
-  const [selectedCourseColor, setSelectedCourseColor] = useState(saved?.selectedCourseColor ?? '#EF0107');
-  const [goalMinutes, setGoalMinutes] = useState(saved?.goalMinutes ?? 0);
-  // displaySeconds forces re-render every second
-  const [displaySeconds, setDisplaySeconds] = useState(0);
-  const tickRef = useRef(null);
-
-  const isActive = startTimestamp !== null;
-
-  // ── Derived elapsed time (accurate even when tab was in background) ──────
-  const getElapsed = useCallback(() => {
-    if (startTimestamp !== null) {
-      return accumulatedSeconds + Math.floor((Date.now() - startTimestamp) / 1000);
+  // Compare the shared draft before changing it. A save can finish after another
+  // tab has already reset the timer and started a different session.
+  const stored = useRef(JSON.stringify(initial));
+  const storageAvailable = useRef(true);
+  function updateDraft(next) {
+    if (storageKey && storageAvailable.current) {
+      try {
+        const latest = readDraft(storageKey);
+        if (JSON.stringify(latest) !== stored.current) {
+          stored.current = JSON.stringify(latest);
+          setDraft({ ...freshTimer(), ...latest });
+          return false;
+        }
+        if (hasTimerDraft(next)) localStorage.setItem(storageKey, JSON.stringify(next));
+        else localStorage.removeItem(storageKey);
+        if (localStorage.getItem(LS_KEY) === stored.current) localStorage.removeItem(LS_KEY);
+      } catch { storageAvailable.current = false; }
     }
-    return accumulatedSeconds;
-  }, [accumulatedSeconds, startTimestamp]);
-
-  // ── Tick: only updates display, not the source of truth ─────────────────
-  useEffect(() => {
-    if (isActive) {
-      tickRef.current = setInterval(() => {
-        setDisplaySeconds(getElapsed());
-      }, 500); // 500ms for snappier display
-    } else {
-      clearInterval(tickRef.current);
-      setDisplaySeconds(accumulatedSeconds);
-    }
-    return () => clearInterval(tickRef.current);
-  }, [isActive, getElapsed, accumulatedSeconds]);
-
-  // ── Recalculate on tab focus (catches throttled background tabs) ─────────
-  useEffect(() => {
-    function onVisible() {
-      if (document.visibilityState === 'visible' && isActive) {
-        setDisplaySeconds(getElapsed());
-      }
-    }
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [isActive, getElapsed]);
-
-  // ── Persist to localStorage whenever relevant state changes ──────────────
-  useEffect(() => {
-    if (!storageKey) return;
-    try {
-      if (accumulatedSeconds > 0 || isActive || goalMinutes !== 0) {
-        const draft = { sessionId, accumulatedSeconds, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes };
-        localStorage.setItem(storageKey, JSON.stringify(draft));
-        if (saved && !saved.sessionId) localStorage.removeItem(LS_KEY);
-      } else {
-        const stored = JSON.parse(localStorage.getItem(storageKey));
-        if (stored?.sessionId === sessionId) localStorage.removeItem(storageKey);
-      }
-    } catch { /* Timer remains available in memory when storage is unavailable. */ }
-  }, [storageKey, sessionId, saved, accumulatedSeconds, isActive, startTimestamp, selectedCourse, selectedCourseColor, goalMinutes]);
-
-  // ── beforeunload warning ──────────────────────────────────────────────────
-  useEffect(() => {
-    function onBeforeUnload(e) {
-      if (isActive || accumulatedSeconds > 0) {
-        e.preventDefault();
-        e.returnValue = 'You have an active study session. Are you sure you want to leave?';
-        return e.returnValue;
-      }
-    }
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isActive, accumulatedSeconds]);
-
-  // ── Controls ──────────────────────────────────────────────────────────────
-  function startTimer() {
-    if (!saving.current) setStartTimestamp(Date.now());
+    stored.current = JSON.stringify(hasTimerDraft(next) ? next : null);
+    setDraft(next);
+    return true;
   }
 
-  // Set goal in minutes
-  function handleSetGoal(mins) {
-    setGoalMinutes(mins);
+  useEffect(() => {
+    function sync(event) {
+      if (!storageAvailable.current) return;
+      if (event && event.key !== storageKey && event.key !== LS_KEY && event.key !== null) return;
+      const latest = readDraft(storageKey);
+      if (JSON.stringify(latest) === stored.current) return;
+      stored.current = JSON.stringify(latest);
+      setDraft({ ...freshTimer(), ...latest });
+    }
+    window.addEventListener('storage', sync);
+    sync();
+    return () => window.removeEventListener('storage', sync);
+  }, [storageKey]);
+
+  useEffect(() => {
+    const tick = () => setDisplaySeconds(elapsed(draft));
+    tick();
+    if (!isActive) return;
+    const interval = setInterval(tick, 500);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [draft, isActive]);
+
+  useEffect(() => {
+    if (!isActive && !draft.accumulatedSeconds) return;
+    function warn(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [draft.accumulatedSeconds, isActive]);
+
+  function bindCourse(selected) {
+    return { semesterId, courseId: selected.id, selectedCourse: selected.name, selectedCourseColor: selected.color || '#EF0107' };
   }
 
-  function pauseTimer() {
-    if (startTimestamp !== null) {
-      const elapsed = Math.floor((Date.now() - startTimestamp) / 1000);
-      setAccumulatedSeconds(prev => prev + elapsed);
-    }
-    setStartTimestamp(null);
+  const canConfigure = !draftIssue && (!!course || !semesterId);
+  function currentSelection() {
+    return course ? bindCourse(course) : { semesterId, courseId: null };
   }
 
   function resetTimer() {
-    if (saving.current) return;
-    clearInterval(tickRef.current);
-    setStartTimestamp(null);
-    setAccumulatedSeconds(0);
-    setDisplaySeconds(0);
-    setGoalMinutes(0);
-    try {
-      const stored = JSON.parse(localStorage.getItem(storageKey));
-      if (stored?.sessionId === sessionId) localStorage.removeItem(storageKey);
-    } catch { /* Storage is optional. */ }
-    setSessionId(newSessionId());
+    if (!saving.current) updateDraft({ ...freshTimer(), ...(course && !draftIssue ? bindCourse(course) : {}) });
   }
 
   async function saveSession() {
     if (saving.current) return saving.current;
-    const totalSeconds = getElapsed();
-    if (totalSeconds < 60) {
-      return { ok: false, reason: 'too_short' };
-    }
-    if (!selectedCourse) {
-      return { ok: false, reason: 'no_course' };
-    }
-    const id = encodeURIComponent(currentUser.uid) + ':' + sessionId;
+    if (draftIssue) return { ok: false, reason: 'stale_draft' };
+    const totalSeconds = elapsed(draft);
+    if (totalSeconds < 60) return { ok: false, reason: 'too_short' };
+    if (!course) return { ok: false, reason: 'no_course' };
+    if (!updateDraft({ ...draft, ...bindCourse(course) })) return { ok: false, reason: 'draft_changed' };
+    const submitted = stored.current;
+    const id = encodeURIComponent(currentUser.uid) + ':' + draft.sessionId;
     saving.current = addStudySession(id, {
-      courseName: selectedCourse, durationSeconds: totalSeconds, date: new Date().toISOString(),
+      courseId: course.id, ...(semesterId ? { semesterId, semesterName: semester.name } : {}),
+      courseName: course.name, durationSeconds: totalSeconds, date: new Date().toISOString(),
     }).then(session => {
       saving.current = null;
-      resetTimer();
+      // A storage event may already have updated stored.current during the save.
+      if (stored.current === submitted) resetTimer();
       return { ok: true, totalSeconds: session.durationSeconds, courseName: session.courseName };
     }).catch(error => {
       saving.current = null;
@@ -158,25 +136,27 @@ export function TimerProvider({ children }) {
     return saving.current;
   }
 
-  function setCourse(name, color) {
-    setSelectedCourse(name);
-    setSelectedCourseColor(color || '#EF0107');
-  }
-
   return (
     <TimerContext.Provider value={{
-      isActive,
-      displaySeconds,
-      selectedCourse,
-      selectedCourseColor,
-      goalMinutes,
-      getElapsed,
-      startTimer,
-      pauseTimer,
-      resetTimer,
-      saveSession,
-      setCourse,
-      setGoalMinutes: handleSetGoal
+      isActive, displaySeconds, hasUnsavedSession, draftIssue, canConfigure,
+      selectedCourseId: course?.id ?? '',
+      selectedCourse: course?.name ?? (hasUnsavedSession ? draft.selectedCourse : '') ?? '',
+      selectedCourseColor: course?.color ?? draft.selectedCourseColor ?? '#EF0107',
+      goalMinutes: draft.goalMinutes ?? 0,
+      getElapsed: () => elapsed(draft),
+      startTimer: () => {
+        if (!isActive && !saving.current && canConfigure) updateDraft({ ...draft, ...currentSelection(), startTimestamp: Date.now() });
+      },
+      pauseTimer: () => {
+        if (isActive && !saving.current) updateDraft({ ...draft, accumulatedSeconds: elapsed(draft), startTimestamp: null });
+      },
+      resetTimer, saveSession,
+      setCourse: selected => {
+        if (selected && !saving.current && !draftIssue) updateDraft({ ...draft, ...bindCourse(selected) });
+      },
+      setGoalMinutes: goalMinutes => {
+        if (!saving.current && canConfigure) updateDraft({ ...draft, ...currentSelection(), goalMinutes });
+      },
     }}>
       {children}
     </TimerContext.Provider>
