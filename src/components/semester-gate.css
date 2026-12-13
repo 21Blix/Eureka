@@ -1,0 +1,378 @@
+/* ── Semester Gate (Setup / Loading / Error Screens) ──────────────────────── */
+
+.semester-gate {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background-color: var(--bg-primary);
+  background-image: radial-gradient(
+    circle at 50% 0%,
+    color-mix(in srgb, var(--accent-primary) 5%, transparent) 0%,
+    transparent 55%
+  );
+}
+
+.semester-gate-card {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--bg-tertiary);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.08);
+  animation: fadeIn 0.3s ease forwards;
+}
+
+[data-theme='dark'] .semester-gate-card {
+  box-shadow: 0 16px 48px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Top progress bar integrated into card edge */
+.semester-gate-progress-track {
+  height: 3px;
+  width: 100%;
+  background-color: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.semester-gate-progress-fill {
+  height: 100%;
+  background-color: var(--accent-primary);
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.semester-gate-progress-fill.is-active {
+  position: relative;
+}
+
+.semester-gate-progress-fill.is-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 100%
+  );
+  animation: semester-shimmer 1.6s ease-in-out infinite;
+}
+
+.semester-gate-body {
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Header: Brand + live status pill */
+.semester-gate-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.semester-gate-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.semester-gate-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.semester-gate-wordmark {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.semester-gate-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border: 1px solid var(--bg-tertiary);
+  background-color: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.semester-gate-status.is-active {
+  border-color: color-mix(in srgb, var(--accent-primary) 28%, transparent);
+  background-color: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+  color: var(--accent-primary);
+}
+
+.semester-gate-status.is-error {
+  border-color: rgba(239, 68, 68, 0.3);
+  background-color: rgba(239, 68, 68, 0.08);
+  color: var(--danger);
+}
+
+.semester-gate-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex-shrink: 0;
+}
+
+.semester-gate-status.is-active .semester-gate-dot {
+  animation: semester-pulse 1.5s ease-in-out infinite;
+}
+
+/* Title & description */
+.semester-gate-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.semester-gate-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.semester-gate-desc {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+/* Migration step list */
+.semester-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.semester-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background-color: var(--bg-primary);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.semester-step.is-current {
+  border-color: color-mix(in srgb, var(--accent-primary) 30%, var(--bg-tertiary));
+  background-color: color-mix(in srgb, var(--accent-primary) 4%, var(--bg-primary));
+}
+
+.semester-step.is-done {
+  border-color: transparent;
+}
+
+.semester-step-left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.semester-step-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+
+.semester-step.is-current .semester-step-icon {
+  border-color: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+  color: var(--accent-primary);
+}
+
+.semester-step.is-done .semester-step-icon {
+  border-color: rgba(34, 197, 94, 0.25);
+  background-color: rgba(34, 197, 94, 0.08);
+  color: var(--success);
+}
+
+.semester-step-label {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.semester-step.is-current .semester-step-label,
+.semester-step.is-done .semester-step-label {
+  color: var(--text-primary);
+}
+
+.semester-step-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.semester-step.is-current .semester-step-state {
+  color: var(--accent-primary);
+}
+
+.semester-step.is-done .semester-step-state {
+  color: var(--success);
+}
+
+/* Error alert */
+.semester-gate-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background-color: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: var(--danger);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.semester-gate-alert-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Actions & footer */
+.semester-gate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.semester-gate-btn {
+  width: 100%;
+  padding: 0.78rem 1.25rem;
+  border-radius: 8px;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+
+.semester-gate-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.semester-gate-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.semester-gate-footnote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* Compact loading state */
+.semester-gate-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2.5rem 2rem;
+  gap: 1.15rem;
+}
+
+.semester-gate-spinner-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+  color: var(--accent-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Animations */
+@keyframes semester-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes semester-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+@keyframes semester-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.semester-spin {
+  animation: semester-spin 0.9s linear infinite;
+}
+
+@media (max-width: 520px) {
+  .semester-gate {
+    padding: 1rem;
+  }
+
+  .semester-gate-body {
+    padding: 1.5rem;
+    gap: 1.25rem;
+  }
+
+  .semester-gate-title {
+    font-size: 1.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .semester-gate-card,
+  .semester-spin,
+  .semester-gate-status.is-active .semester-gate-dot,
+  .semester-gate-progress-fill.is-active::after {
+    animation: none;
+  }
+
+  .semester-gate-progress-fill {
+    transition: none;
+  }
+}

@@ -8,6 +8,11 @@ import { studyWeek, createOnce } from './retry-safe';
 import { initializeSemester, switchSemester, carryCourse } from './semesters';
 import { semesterViews } from './semester-views';
 import { createPlanner } from './planning';
+import {
+  SemesterSetupScreen,
+  SemesterLoadingScreen,
+  SemesterErrorScreen,
+} from '../components/SemesterGate';
 
 const DataContext = createContext();
 
@@ -94,7 +99,11 @@ function SemesterAccount({ currentUser, children }) {
       const token = ++version;
       const pref = snap.data();
       if (!pref || pref.status === 'migrating') {
-        setState({ ready: !pref, migrating: !!pref });
+        setState({
+          ready: !pref,
+          migrating: !!pref,
+          migrationStep: pref?.migrationCollection ?? 0,
+        });
         return;
       }
       try {
@@ -107,6 +116,7 @@ function SemesterAccount({ currentUser, children }) {
   }, [uid, attempt]);
   async function setup(name) {
     setResuming(true);
+    setState(s => (s.error ? { ...s, error: null } : s));
     try { return await initializeSemester(db, uid, name); }
     catch (error) {
       setState(s => ({ ...s, error }));
@@ -114,10 +124,25 @@ function SemesterAccount({ currentUser, children }) {
     } finally { setResuming(false); }
   }
   if (uid && !state.ready) {
-    if (state.migrating) return <main><h1>Setting up your semester</h1><p>Your progress is saved between batches.</p>
-      <button disabled={resuming} onClick={() => setup('').catch(() => {})}>{resuming ? 'Setting up…' : 'Resume setup'}</button>{state.error && <p role="alert">{state.error.message}</p>}</main>;
-    if (state.error) return <PlanningError retry={() => retry(n => n + 1)} />;
-    return <p role="status">Loading semester…</p>;
+    if (state.migrating) {
+      return (
+        <SemesterSetupScreen
+          migrationStep={state.migrationStep ?? 0}
+          resuming={resuming}
+          error={state.error}
+          onResume={() => setup('').catch(() => {})}
+        />
+      );
+    }
+    if (state.error) {
+      return (
+        <SemesterErrorScreen
+          error={state.error}
+          onRetry={() => retry(n => n + 1)}
+        />
+      );
+    }
+    return <SemesterLoadingScreen />;
   }
   return <AccountData setup={setup} currentUser={currentUser} semester={state.semester ?? null}>{children}</AccountData>;
 }
