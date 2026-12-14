@@ -102,7 +102,7 @@ export function TimerProvider({ children }) {
     return { semesterId, courseId: selected.id, selectedCourse: selected.name, selectedCourseColor: selected.color || '#EF0107' };
   }
 
-  const canConfigure = !draftIssue && (!!course || !semesterId);
+  const canConfigure = !draftIssue && !!course;
   function currentSelection() {
     return course ? bindCourse(course) : { semesterId, courseId: null };
   }

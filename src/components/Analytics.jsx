@@ -1,29 +1,52 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, Cell, CartesianGrid
+  ResponsiveContainer, Cell, CartesianGrid,
 } from 'recharts';
 import { summarizeSessions } from './analytics-summary';
-import { TrendingUp, Clock, BookOpen } from 'lucide-react';
+import { TrendingUp, Clock, BookOpen, Timer } from 'lucide-react';
+import PageHeader from './PageHeader';
+import StateCard from './StateCard';
 
-const COLORS = ['#EF0107', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1'];
+const FALLBACK_COLORS = ['#EF0107', '#2563EB', '#10B981', '#F59E0B', '#8B5CF6', '#06B6D4', '#EC4899'];
 
-// Custom tooltip for charts
+function formatDuration(seconds) {
+  const safe = Math.max(0, Math.round(Number.isFinite(seconds) ? seconds : 0));
+  if (safe === 0) return '0m';
+  if (safe < 60) return '<1m';
+  const totalMins = Math.round(safe / 60);
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+function truncateLabel(text, max = 20) {
+  if (!text || text.length <= max) return text;
+  return text.slice(0, max - 1) + '…';
+}
+
 function ChartTooltip({ active, payload, label }) {
   if (active && payload && payload.length) {
+    const point = payload[0].payload;
+    const seconds = Number.isFinite(point?.seconds) ? point.seconds : (payload[0].value || 0) * 3600;
     return (
       <div style={{
         background: 'var(--bg-secondary)',
         border: '1px solid var(--bg-tertiary)',
-        borderRadius: 8,
-        padding: '0.6rem 1rem',
-        fontSize: '0.85rem',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.2)'
+        borderRadius: 10,
+        padding: '0.6rem 0.9rem',
+        fontSize: '0.84rem',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
       }}>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>{label}</p>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '0.2rem', fontWeight: 500 }}>
+          {point?.label || label}
+        </p>
         <p style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-          {payload[0].value.toFixed(2)} <span style={{ fontWeight: 400, color: 'var(--text-secondary)' }}>hrs</span>
+          {formatDuration(seconds)}
         </p>
       </div>
     );
@@ -32,101 +55,142 @@ function ChartTooltip({ active, payload, label }) {
 }
 
 export default function Analytics() {
-  const { studySessions, loadStudySessions } = useData();
+  const { studySessions, loadStudySessions, planner } = useData();
   const [status, setStatus] = useState('loading');
   const [attempt, setAttempt] = useState(0);
   const loading = status !== 'ready';
+
+  useSyncExternalStore(planner.cache.subscribe, planner.cache.version);
+  const cachedCourses = planner.cache.get('courses')?.rows;
 
   useEffect(() => {
     let active = true;
     loadStudySessions().then(
       () => { if (active) setStatus('ready'); },
-      () => { if (active) setStatus('error'); }
+      () => { if (active) setStatus('error'); },
     );
+    // Warm course colors if not yet cached (non-blocking)
+    if (!planner.cache.get('courses')) {
+      planner.loadScreen('courses', {}).catch(() => {});
+    }
     return () => { active = false; };
-  }, [loadStudySessions, attempt]);
+  }, [loadStudySessions, planner, attempt]);
+
+  const courseColors = useMemo(() => {
+    const byId = new Map();
+    const byName = new Map();
+    for (const c of cachedCourses ?? []) {
+      if (c.color) {
+        byId.set(c.id, c.color);
+        byName.set(c.name, c.color);
+      }
+    }
+    return { byId, byName };
+  }, [cachedCourses]);
+
   const [chosenWeek, setChosenWeek] = useState('');
   const summary = useMemo(() => summarizeSessions(studySessions), [studySessions]);
   const selected = summary.byWeek.get(chosenWeek) ?? summary.weeks.at(-1);
-  const courseData = selected?.courses ?? [];
-  const weeklyHours = selected?.hours ?? 0;
+
+  const courseData = useMemo(() => {
+    const rows = selected?.courses ?? [];
+    return rows.map((entry, idx) => {
+      const courseId = entry.key.startsWith('course/') ? entry.key.slice(7) : null;
+      const color =
+        (courseId && courseColors.byId.get(courseId)) ||
+        courseColors.byName.get(entry.name) ||
+        FALLBACK_COLORS[idx % FALLBACK_COLORS.length];
+      return { ...entry, color };
+    });
+  }, [selected, courseColors]);
+
+  const weeklySeconds = selected?.seconds ?? 0;
   const assignedCourses = courseData.filter(course => !course.unassigned);
   const topCourse = assignedCourses[0];
 
   return (
-    <div className="animate-fade-in">
-      {/* Header */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2rem', gap: '1rem' }}>
-        <div>
-          <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem' }}>Analytics</h1>
-          <p className="text-muted">Track your study trends and course distribution</p>
-        </div>
-
-        {summary.weeks.length > 0 && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '0.5rem',
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--bg-tertiary)',
-            borderRadius: 10, padding: '0.4rem 0.75rem 0.4rem 1rem'
-          }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Week:</span>
-            <select
-              style={{
-                border: 'none', background: 'transparent', color: 'var(--text-primary)',
-                fontFamily: "'Inter', sans-serif", fontWeight: 600, fontSize: '0.85rem',
-                cursor: 'pointer', outline: 'none', minWidth: 150
-              }}
-              aria-label="Study week"
-              value={selected?.iso ?? ''}
-              onChange={(e) => setChosenWeek(e.target.value)}
-            >
-              {summary.weeks.map(week => (
-                <option key={week.iso} value={week.iso}>{week.label}</option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+    <div className="animate-fade-in page-shell">
+      <PageHeader
+        title="Analytics"
+        subtitle="Track your study trends and course distribution"
+        actions={
+          summary.weeks.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <label htmlFor="analytics-week" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                Week
+              </label>
+              <select
+                id="analytics-week"
+                className="form-select"
+                aria-label="Study week"
+                value={selected?.iso ?? ''}
+                onChange={(e) => setChosenWeek(e.target.value)}
+                style={{ width: 'auto', minWidth: 185, padding: '0.45rem 0.75rem', fontSize: '0.86rem', fontWeight: 600 }}
+              >
+                {summary.weeks.map(week => (
+                  <option key={week.iso} value={week.iso}>{week.label}</option>
+                ))}
+              </select>
+            </div>
+          )
+        }
+      />
 
       {status === 'error' ? (
-        <div role="alert">
-          Couldn’t load study history.{' '}
-          <button onClick={() => { setStatus('loading'); setAttempt(n => n + 1); }}>Retry</button>
-        </div>
+        <StateCard
+          variant="error"
+          title="Couldn’t load study history"
+          message="Check your connection and try again."
+          action={
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => { setStatus('loading'); setAttempt(n => n + 1); }}
+            >
+              Retry
+            </button>
+          }
+        />
       ) : loading ? (
-        <div style={{ color: 'var(--text-secondary)', padding: '2rem' }}>Loading analytics...</div>
+        <StateCard variant="loading" title="Loading analytics…" />
       ) : summary.weeks.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '4rem 2rem' }}>
-          <TrendingUp size={48} style={{ margin: '0 auto 1rem', opacity: 0.2 }} />
-          <p style={{ color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>No study sessions recorded yet.</p>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Head over to the Study Timer to track your first session!</p>
-        </div>
+        <StateCard
+          variant="empty"
+          icon={<TrendingUp size={22} />}
+          title="No study sessions recorded yet"
+          message="Start a focus session in the Study Timer to see your weekly trends and course breakdown here."
+          action={
+            <Link to="/timer" className="btn btn-primary btn-sm">
+              <Timer size={15} /> Open Study Timer
+            </Link>
+          }
+        />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
 
           {/* Stats row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
             <StatCard
               label="Total Study Time"
-              value={`${(summary.totalSeconds / 3600).toFixed(1)}h`}
-              sub={`${studySessions.length} sessions`}
-              icon={<Clock size={20} />}
-              color="#EF0107"
+              value={formatDuration(summary.totalSeconds)}
+              sub={`${studySessions.length} ${studySessions.length === 1 ? 'session' : 'sessions'}`}
+              icon={<Clock size={18} />}
+              color="var(--accent-primary)"
             />
             <StatCard
               label="Selected Week"
-              value={`${weeklyHours.toFixed(1)}h`}
-              sub={`${assignedCourses.length} courses`}
-              icon={<TrendingUp size={20} />}
-              color="#8b5cf6"
+              value={formatDuration(weeklySeconds)}
+              sub={`${assignedCourses.length} ${assignedCourses.length === 1 ? 'course' : 'courses'}`}
+              icon={<TrendingUp size={18} />}
+              color="#2563EB"
             />
             {topCourse && (
               <StatCard
-                label="Top Course for Selected Week"
+                label="Top Course This Week"
                 value={topCourse.label}
-                sub={`${Number(topCourse.hours.toFixed(2))}h logged`}
-                icon={<BookOpen size={20} />}
-                color="#06b6d4"
+                sub={`${formatDuration(topCourse.seconds)} logged`}
+                icon={<BookOpen size={18} />}
+                color={topCourse.color}
                 small
               />
             )}
@@ -134,15 +198,19 @@ export default function Analytics() {
 
           {/* Trend Chart */}
           <div className="card">
-            <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '1.5rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <h2 style={{ fontSize: '0.84rem', fontWeight: 800, marginBottom: '1.25rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
               Weekly Trend
-            </h3>
-            <div style={{ width: '100%', height: 260 }}>
+            </h2>
+            <div style={{ width: '100%', height: 250 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={summary.weeks} margin={{ top: 5, right: 20, bottom: 5, left: -20 }}>
+                <LineChart data={summary.weeks} margin={{ top: 8, right: 20, bottom: 5, left: -12 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--bg-tertiary)" vertical={false} />
                   <XAxis dataKey="week" stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-                  <YAxis stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
+                  <YAxis
+                    stroke="var(--text-secondary)"
+                    tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                    tickFormatter={v => `${Number(v.toFixed(1))}h`}
+                  />
                   <Tooltip content={<ChartTooltip />} />
                   <Line
                     type="monotone"
@@ -157,40 +225,50 @@ export default function Analytics() {
             </div>
           </div>
 
-          {/* Course breakdown */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1.5rem', alignItems: 'start' }}>
-            <div className="card" style={{ flex: 1 }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '1.5rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          {/* Course breakdown + Distribution */}
+          <div className="analytics-breakdown-grid">
+            <div className="card">
+              <h2 style={{ fontSize: '0.84rem', fontWeight: 800, marginBottom: '1.25rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
                 Course Breakdown
-              </h3>
+              </h2>
 
               {courseData.some(course => course.unassigned) && (
-                <p className="text-muted" style={{ marginBottom: '1rem' }}>
-                  Unassigned history includes sessions whose original course could not be identified. Their hours count toward weekly and all-time totals.
+                <p className="text-muted" style={{ fontSize: '0.84rem', marginBottom: '1rem', lineHeight: 1.45 }}>
+                  Unassigned history includes sessions whose original course could not be identified. Their time counts toward weekly and all-time totals.
                 </p>
               )}
+
               {courseData.length === 0 ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 200, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                   No sessions recorded for this week.
                 </div>
               ) : (
-                <div style={{ width: '100%', height: 280 }}>
+                <div style={{ width: '100%', height: Math.max(220, courseData.length * 46 + 40) }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={courseData} margin={{ top: 5, right: 5, bottom: 35, left: -20 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--bg-tertiary)" vertical={false} />
+                    <BarChart
+                      data={courseData}
+                      layout="vertical"
+                      margin={{ top: 4, right: 20, bottom: 4, left: 8 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--bg-tertiary)" horizontal={false} />
                       <XAxis
-                        dataKey="label"
+                        type="number"
                         stroke="var(--text-secondary)"
                         tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
-                        interval={0}
-                        angle={-30}
-                        textAnchor="end"
+                        tickFormatter={v => `${Number(v.toFixed(1))}h`}
                       />
-                      <YAxis stroke="var(--text-secondary)" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} />
-                      <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
-                      <Bar dataKey="hours" radius={[5, 5, 0, 0]}>
-                        {courseData.map((entry, index) => (
-                          <Cell key={entry.key} fill={COLORS[index % COLORS.length]} />
+                      <YAxis
+                        type="category"
+                        dataKey="label"
+                        width={130}
+                        stroke="var(--text-secondary)"
+                        tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
+                        tickFormatter={v => truncateLabel(v, 18)}
+                      />
+                      <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--chart-cursor)' }} />
+                      <Bar dataKey="hours" radius={[0, 6, 6, 0]} maxBarSize={28}>
+                        {courseData.map(entry => (
+                          <Cell key={entry.key} fill={entry.color} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -201,30 +279,33 @@ export default function Analytics() {
 
             {/* Distribution sidebar */}
             {courseData.length > 0 && (
-              <div className="card" style={{ minWidth: 200 }}>
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '1.25rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div className="card">
+                <h2 style={{ fontSize: '0.84rem', fontWeight: 800, marginBottom: '1.15rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
                   Distribution
-                </h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {courseData.map((data, idx) => {
-                    const pct = weeklyHours > 0 ? Math.round((data.hours / weeklyHours) * 100) : 0;
+                </h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  {courseData.map(data => {
+                    const pct = weeklySeconds > 0 ? Math.round((data.seconds / weeklySeconds) * 100) : 0;
                     return (
                       <div key={data.key}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.3rem', fontSize: '0.82rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: COLORS[idx % COLORS.length], flexShrink: 0 }} />
-                            <span title={data.label} style={{ fontWeight: 500, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{data.label}</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.3rem', fontSize: '0.83rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                            <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: data.color, flexShrink: 0 }} />
+                            <span title={data.label} style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {data.label}
+                            </span>
                           </div>
-                          <span style={{ color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>{Number(data.hours.toFixed(2))}h</span>
+                          <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', flexShrink: 0, fontWeight: 500 }}>
+                            {formatDuration(data.seconds)} · {pct}%
+                          </span>
                         </div>
-                        {/* Mini progress bar */}
-                        <div style={{ height: 4, borderRadius: 4, background: 'var(--bg-tertiary)', overflow: 'hidden' }}>
+                        <div style={{ height: 5, borderRadius: 4, background: 'var(--bg-tertiary)', overflow: 'hidden' }}>
                           <div style={{
                             height: '100%',
                             width: `${pct}%`,
-                            background: COLORS[idx % COLORS.length],
+                            background: data.color,
                             borderRadius: 4,
-                            transition: 'width 0.5s ease'
+                            transition: 'width 0.5s ease',
                           }} />
                         </div>
                       </div>
@@ -243,30 +324,34 @@ export default function Analytics() {
 
 function StatCard({ label, value, sub, icon, color, small }) {
   return (
-    <div className="card" style={{ position: 'relative', overflow: 'hidden', padding: '1.25rem 1.5rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</span>
-        <span style={{ color, opacity: 0.7 }}>{icon}</span>
+    <div className="card" style={{ position: 'relative', overflow: 'hidden', padding: '1.2rem 1.35rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.65rem' }}>
+        <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          {label}
+        </span>
+        <span style={{ color, opacity: 0.85 }}>{icon}</span>
       </div>
-      <div style={{
-        fontSize: small ? '1.1rem' : '2rem',
-        fontWeight: 700,
-        fontFamily: "'Outfit', sans-serif",
-        color: 'var(--text-primary)',
-        lineHeight: 1.1,
-        marginBottom: '0.3rem',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-      }}>
+      <div
+        title={String(value)}
+        style={{
+          fontSize: small ? '1.15rem' : '1.9rem',
+          fontWeight: 700,
+          fontFamily: "'Outfit', sans-serif",
+          color: 'var(--text-primary)',
+          lineHeight: 1.15,
+          marginBottom: '0.25rem',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
         {value}
       </div>
       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{sub}</div>
-      {/* Accent glow */}
       <div style={{
         position: 'absolute', bottom: -20, right: -20,
-        width: 80, height: 80, borderRadius: '50%',
-        background: color, opacity: 0.06
+        width: 76, height: 76, borderRadius: '50%',
+        background: color, opacity: 0.07, pointerEvents: 'none',
       }} />
     </div>
   );

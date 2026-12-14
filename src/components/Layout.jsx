@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTimer } from '../context/TimerContext';
 import {
@@ -24,58 +24,33 @@ import {
 // ── Nav guard modal ──────────────────────────────────────────────────────────
 function NavGuardModal({ targetPath: _targetPath, onConfirm, onCancel, courseName, timeDisplay }) {
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 1000,
-      background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      padding: '1rem',
-      animation: 'fadeIn 0.15s ease'
-    }}>
-      <div className="card" style={{
-        maxWidth: 420, width: '100%', padding: '2rem',
-        borderColor: 'rgba(239,68,68,0.3)',
-        boxShadow: '0 20px 60px rgba(0,0,0,0.4)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-          <div style={{
-            width: 40, height: 40, borderRadius: 10, flexShrink: 0,
-            background: 'rgba(239,68,68,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center'
-          }}>
-            <AlertTriangle size={20} style={{ color: 'var(--danger)' }} />
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="nav-guard-title">
+      <div className="modal-card" style={{ borderColor: 'color-mix(in srgb, var(--danger) 30%, var(--bg-tertiary))' }}>
+        <div className="modal-header">
+          <div className="modal-icon" aria-hidden="true">
+            <AlertTriangle size={20} />
           </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Active Study Session</h3>
-            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            <h3 id="nav-guard-title" style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
+              Active Study Session
+            </h3>
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
               {courseName} · {timeDisplay}
             </p>
           </div>
         </div>
 
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-          Your timer is still running. If you navigate away, the timer will <strong style={{ color: 'var(--text-primary)' }}>keep running</strong> in the background — but you haven't saved this session yet.
+        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '1.4rem', lineHeight: 1.5 }}>
+          Your timer is still running. If you navigate away, the timer will{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>keep running</strong> in the background —
+          but you haven&apos;t saved this session yet.
         </p>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <button
-            onClick={onCancel}
-            className="btn btn-primary"
-            style={{ width: '100%' }}
-          >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <button type="button" onClick={onCancel} className="btn btn-primary w-full">
             Stay on Timer
           </button>
-          <button
-            onClick={onConfirm}
-            style={{
-              width: '100%', padding: '0.65rem 1.25rem',
-              border: '1px solid var(--bg-tertiary)',
-              borderRadius: 6, background: 'transparent',
-              color: 'var(--text-secondary)', cursor: 'pointer',
-              fontFamily: "'Inter', sans-serif", fontSize: '0.9rem',
-              fontWeight: 500, transition: 'all 0.15s'
-            }}
-            onMouseEnter={e => { e.target.style.background = 'var(--bg-tertiary)'; e.target.style.color = 'var(--text-primary)'; }}
-            onMouseLeave={e => { e.target.style.background = 'transparent'; e.target.style.color = 'var(--text-secondary)'; }}
-          >
+          <button type="button" onClick={onConfirm} className="btn btn-secondary w-full">
             Navigate anyway (timer keeps running)
           </button>
         </div>
@@ -85,7 +60,16 @@ function NavGuardModal({ targetPath: _targetPath, onConfirm, onCancel, courseNam
 }
 
 // ── Floating mini-timer bar ──────────────────────────────────────────────────
-function FloatingSessionBar({ displaySeconds, isActive, selectedCourse, selectedCourseColor, onToggle, onSave, onGoToTimer }) {
+function FloatingSessionBar({
+  displaySeconds,
+  isActive,
+  selectedCourse,
+  selectedCourseColor,
+  feedback,
+  onToggle,
+  onSave,
+  onGoToTimer,
+}) {
   function formatTime(totalSeconds) {
     const h = Math.floor(totalSeconds / 3600);
     const m = Math.floor((totalSeconds % 3600) / 60);
@@ -97,78 +81,110 @@ function FloatingSessionBar({ displaySeconds, isActive, selectedCourse, selected
   const canSave = displaySeconds >= 60 && !isActive;
 
   return (
-    <div style={{
-      position: 'fixed', bottom: '1.5rem', right: '1.5rem', zIndex: 500,
-      display: 'flex', alignItems: 'center', gap: '0.75rem',
-      background: 'var(--bg-secondary)',
-      border: `1px solid ${isActive ? selectedCourseColor + '60' : 'var(--bg-tertiary)'}`,
-      borderRadius: 16,
-      padding: '0.65rem 1rem',
-      boxShadow: `0 8px 32px rgba(0,0,0,0.25)${isActive ? `, 0 0 0 1px ${selectedCourseColor}30` : ''}`,
-      backdropFilter: 'blur(8px)',
-      animation: 'fadeIn 0.3s ease',
-      cursor: 'default',
-      minWidth: 220,
-    }}>
-      {/* Color dot + course name */}
-      <div
+    <div
+      className="floating-timer-bar"
+      style={{
+        borderColor: isActive ? `color-mix(in srgb, ${selectedCourseColor} 45%, var(--bg-tertiary))` : undefined,
+      }}
+    >
+      <button
+        type="button"
         onClick={onGoToTimer}
-        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, cursor: 'pointer', minWidth: 0 }}
-        title="Go to Timer"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          flex: 1,
+          minWidth: 0,
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+          cursor: 'pointer',
+          textAlign: 'left',
+        }}
+        title="Go to Study Timer"
       >
-        <div style={{
-          width: 8, height: 8, borderRadius: '50%',
-          backgroundColor: selectedCourseColor,
-          flexShrink: 0,
-          boxShadow: isActive ? `0 0 6px ${selectedCourseColor}` : 'none',
-          animation: isActive ? 'pulse-dot 1.5s ease-in-out infinite' : 'none'
-        }} />
-        <span style={{
-          fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
-        }}>
-          {selectedCourse}
+        <span
+          className={isActive ? 'pulse-dot' : undefined}
+          style={{
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            backgroundColor: selectedCourseColor,
+            flexShrink: 0,
+            boxShadow: isActive ? `0 0 6px ${selectedCourseColor}` : 'none',
+          }}
+        />
+        <span style={{ minWidth: 0, flex: 1 }}>
+          <span
+            style={{
+              display: 'block',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {selectedCourse || 'Study Session'}
+          </span>
+          {feedback && (
+            <span
+              role="status"
+              style={{
+                display: 'block',
+                fontSize: '0.72rem',
+                color: 'var(--danger)',
+                marginTop: '0.1rem',
+              }}
+            >
+              {feedback}
+            </span>
+          )}
         </span>
-      </div>
+      </button>
 
-      {/* Time display */}
-      <span style={{
-        fontFamily: "'Outfit', sans-serif",
-        fontSize: '1rem', fontWeight: 700,
-        color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-        fontVariantNumeric: 'tabular-nums',
-        letterSpacing: '-0.02em',
-        flexShrink: 0
-      }}>
+      <span
+        style={{
+          fontFamily: "'Outfit', sans-serif",
+          fontSize: '1rem',
+          fontWeight: 700,
+          color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+          fontVariantNumeric: 'tabular-nums',
+          letterSpacing: '-0.02em',
+          flexShrink: 0,
+        }}
+      >
         {formatTime(displaySeconds)}
       </span>
 
-      {/* Pause/Resume */}
       <button
+        type="button"
         onClick={onToggle}
         title={isActive ? 'Pause' : 'Resume'}
+        aria-label={isActive ? 'Pause timer' : 'Resume timer'}
+        className="floating-timer-circle-btn"
         style={{
-          width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-          border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: isActive ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)',
-          color: isActive ? 'var(--danger)' : 'var(--success)',
-          cursor: 'pointer', transition: 'all 0.15s'
+          background: isActive
+            ? 'color-mix(in srgb, var(--danger) 14%, transparent)'
+            : 'color-mix(in srgb, var(--success) 14%, transparent)',
+          color: isActive ? 'var(--danger)' : 'var(--success-text)',
         }}
       >
         {isActive ? <Pause size={14} /> : <Play size={14} style={{ marginLeft: 1 }} />}
       </button>
 
-      {/* Save */}
       <button
+        type="button"
         onClick={onSave}
         disabled={!canSave}
-        title={canSave ? 'Save Session' : 'Pause first to save'}
+        title={canSave ? 'Save Session' : isActive ? 'Pause first to save' : 'Minimum 1 minute required'}
+        aria-label="Save session"
+        className="floating-timer-circle-btn"
         style={{
-          width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-          border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: canSave ? 'rgba(99,102,241,0.12)' : 'transparent',
-          color: canSave ? '#6366f1' : 'var(--bg-tertiary)',
-          cursor: canSave ? 'pointer' : 'not-allowed', transition: 'all 0.15s'
+          background: canSave ? 'color-mix(in srgb, var(--success) 14%, transparent)' : 'transparent',
+          color: canSave ? 'var(--success-text)' : 'var(--text-secondary)',
         }}
       >
         <Save size={14} />
@@ -181,15 +197,17 @@ function FloatingSessionBar({ displaySeconds, isActive, selectedCourse, selected
 export default function Layout() {
   const { logout, currentUser } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [barFeedback, setBarFeedback] = useState('');
   const [theme, setTheme] = useState(() => {
     const t = localStorage.getItem('eureka-theme') || 'light';
     if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
     return t;
   });
 
-  // Nav guard state
-  const [guardTarget, setGuardTarget] = useState(null); // path user wants to go to
+  const [guardTarget, setGuardTarget] = useState(null);
 
   const {
     isActive, displaySeconds, selectedCourse, selectedCourseColor,
@@ -197,6 +215,7 @@ export default function Layout() {
   } = useTimer();
 
   const sessionRunning = isActive || displaySeconds > 0;
+  const showFloatingBar = sessionRunning && location.pathname !== '/timer';
 
   function toggleTheme() {
     setTheme(prev => {
@@ -220,7 +239,6 @@ export default function Layout() {
     }
   }
 
-  // Intercept nav links when session is running
   function handleNavClick(e, path) {
     if (sessionRunning && path !== '/timer') {
       e.preventDefault();
@@ -236,13 +254,19 @@ export default function Layout() {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   }
 
+  function showBarError(msg) {
+    setBarFeedback(msg);
+    setTimeout(() => setBarFeedback(''), 4000);
+  }
+
   async function handleBarSave() {
+    setBarFeedback('');
     const result = await saveSession();
     if (!result.ok) {
-      if (result.reason === 'too_short') alert('Minimum 1 minute to save.');
+      if (result.reason === 'too_short') showBarError('Minimum 1 min to save.');
       else if (result.reason === 'stale_draft') navigate('/timer');
-      else if (result.reason === 'no_course') alert('No course selected.');
-      else alert('Couldn’t save this session. Your timer is ready to retry.');
+      else if (result.reason === 'no_course') showBarError('Select a course first.');
+      else showBarError('Save failed — retry.');
     }
   }
 
@@ -257,7 +281,6 @@ export default function Layout() {
 
   return (
     <div className="app-container">
-      {/* Navigation guard modal */}
       {guardTarget && (
         <NavGuardModal
           targetPath={guardTarget}
@@ -308,7 +331,6 @@ export default function Layout() {
       />
 
       <aside className={`sidebar ${isSidebarOpen ? 'open' : ''}`} aria-label="Main navigation sidebar">
-        {/* Brand header */}
         <div className="sidebar-brand-header">
           <div className="sidebar-brand-link">
             <div className="sidebar-logo-icon" aria-hidden="true">
@@ -326,12 +348,12 @@ export default function Layout() {
           </button>
         </div>
 
-        {/* Main navigation */}
         <nav className="sidebar-nav" aria-label="Main navigation">
           {navItems.map((item) => (
             <NavLink
               key={item.name}
               to={item.path}
+              end={item.path === '/'}
               onClick={(e) => {
                 handleNavClick(e, item.path);
                 if (!guardTarget) setIsSidebarOpen(false);
@@ -340,25 +362,23 @@ export default function Layout() {
                 `sidebar-nav-item ${isActive ? 'active' : ''}`
               }
             >
-              <item.icon size={20} strokeWidth={2} className="sidebar-nav-icon" />
+              <item.icon size={19} strokeWidth={2} className="sidebar-nav-icon" />
               <span className="sidebar-nav-label">{item.name}</span>
-              {/* Live indicator on Study Timer nav item */}
               {item.path === '/timer' && sessionRunning && (
                 <span className={`sidebar-timer-badge ${isActive ? 'live' : 'paused'}`}>
-                  {isActive ? '● LIVE' : 'PAUSED'}
+                  {isActive ? 'LIVE' : 'PAUSED'}
                 </span>
               )}
             </NavLink>
           ))}
         </nav>
 
-        {/* Account section */}
         <div className="sidebar-account">
           <span className="sidebar-account-label">ACCOUNT</span>
           <span className="sidebar-account-email" title={currentUser?.email || ''}>
             {currentUser?.email || 'user@example.com'}
           </span>
-          
+
           <div className="sidebar-account-actions">
             <button
               type="button"
@@ -394,30 +414,22 @@ export default function Layout() {
         </div>
       </aside>
 
-      <main className="main-content">
+      <main className={`main-content ${showFloatingBar ? 'has-floating-timer' : ''}`}>
         <Outlet />
       </main>
 
-      {/* Floating session bar — shown on every page when timer is active/paused */}
-      {sessionRunning && (
+      {showFloatingBar && (
         <FloatingSessionBar
           displaySeconds={displaySeconds}
           isActive={isActive}
           selectedCourse={selectedCourse}
           selectedCourseColor={selectedCourseColor}
-          onToggle={() => isActive ? pauseTimer() : startTimer()}
+          feedback={barFeedback}
+          onToggle={() => (isActive ? pauseTimer() : startTimer())}
           onSave={handleBarSave}
           onGoToTimer={() => navigate('/timer')}
         />
       )}
-
-      {/* Pulse dot animation */}
-      <style>{`
-        @keyframes pulse-dot {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.6; transform: scale(0.75); }
-        }
-      `}</style>
     </div>
   );
 }

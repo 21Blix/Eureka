@@ -13,6 +13,7 @@ import {
   SemesterLoadingScreen,
   SemesterErrorScreen,
 } from '../components/SemesterGate';
+import StateCard from '../components/StateCard';
 
 const DataContext = createContext();
 
@@ -72,7 +73,20 @@ export function usePlanningScreen(screen, selectedWeek, pages = 0) {
 }
 
 export function PlanningError({ retry }) {
-  return <p role="alert">Couldn’t load this screen. <button onClick={retry}>Retry</button></p>;
+  return (
+    <div className="page-shell">
+      <StateCard
+        variant="error"
+        title="Couldn’t load this screen"
+        message="Check your connection and try again."
+        action={
+          <button type="button" className="btn btn-secondary" onClick={retry}>
+            Retry
+          </button>
+        }
+      />
+    </div>
+  );
 }
 
 export function DataProvider({ children }) {
@@ -223,6 +237,14 @@ function AccountData({ currentUser, semester, setup, children }) {
     planner.writeLocal('timetable', {id:itemId}, true);
   };
 
+  const updateTimetableItem = async (itemId, updateData) => {
+    const existing = planner.find('timetable', itemId);
+    const changes = changedFields(existing, updateData);
+    if (Object.keys(changes).length === 0) return;
+    await updateDoc(doc(db, 'timetable', itemId), changes);
+    if (existing) planner.writeLocal('timetable', { ...existing, ...changes });
+  };
+
   // ─── TASKS CRUD ───────────────────────────────────────────────
   const addCustomTask = async (courseName) => {
     const docData = {
@@ -316,6 +338,7 @@ function AccountData({ currentUser, semester, setup, children }) {
       updateCourse,
       deleteCourse,
       addTimetableItem,
+      updateTimetableItem,
       deleteTimetableItem,
       addCustomTask,
       updateTaskNotes,

@@ -10,6 +10,7 @@ const Courses = React.lazy(() => import('./components/Courses'));
 import Timetable from './components/Timetable';
 import WeeklyTasks from './components/WeeklyTasks';
 import StudyTimer from './components/StudyTimer';
+import StateCard from './components/StateCard';
 const Analytics = React.lazy(() => import('./components/Analytics'));
 
 function PrivateRoute({ children }) {
@@ -33,7 +34,7 @@ function App() {
               }>
                 <Route index element={<Dashboard />} />
                 <Route path="courses" element={
-                  <React.Suspense fallback={<p role="status">Loading courses…</p>}>
+                  <React.Suspense fallback={<div className="page-shell"><StateCard variant="loading" title="Loading courses…" /></div>}>
                     <Courses />
                   </React.Suspense>
                 } />
@@ -41,7 +42,7 @@ function App() {
                 <Route path="tasks" element={<WeeklyTasks />} />
                 <Route path="timer" element={<StudyTimer />} />
                 <Route path="analytics" element={
-                  <React.Suspense fallback={<p role="status">Loading analytics…</p>}>
+                  <React.Suspense fallback={<div className="page-shell"><StateCard variant="loading" title="Loading analytics…" /></div>}>
                     <Analytics />
                   </React.Suspense>
                 } />

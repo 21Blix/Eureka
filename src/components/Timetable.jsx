@@ -1,27 +1,52 @@
 import React, { useState, useEffect } from 'react';
 import { usePlanningScreen, PlanningError } from '../context/DataContext';
-import { Plus, Trash2, Clock, Calendar as CalendarIcon } from 'lucide-react';
+import { Plus, Trash2, Edit2, Save, Clock, Calendar as CalendarIcon, LayoutGrid, List } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import PageHeader from './PageHeader';
+import StateCard from './StateCard';
+import ConfirmModal from './ConfirmModal';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-
-// Assign a subtle dot color to each day
-const DAY_COLORS = {
-  Monday:    'var(--accent-primary)',
-  Tuesday:   '#818cf8',
-  Wednesday: '#f59e0b',
-  Thursday:  '#22c55e',
-  Friday:    '#06b6d4',
-  Saturday:  '#f472b6',
-  Sunday:    '#a78bfa',
+const SHORT_DAYS = {
+  Monday: 'Mon',
+  Tuesday: 'Tue',
+  Wednesday: 'Wed',
+  Thursday: 'Thu',
+  Friday: 'Fri',
+  Saturday: 'Sat',
+  Sunday: 'Sun',
 };
 
-export default function Timetable() {
-  const { courses, timetable, loading, addTimetableItem, deleteTimetableItem, error, retry } = usePlanningScreen('timetable');
+const DAY_COLORS = {
+  Monday:    'var(--accent-primary)',
+  Tuesday:   '#2563EB',
+  Wednesday: '#F59E0B',
+  Thursday:  '#10B981',
+  Friday:    '#06B6D4',
+  Saturday:  '#EC4899',
+  Sunday:    '#8B5CF6',
+};
 
+function findOverlap(schedules, candidate, ignoreId = null) {
+  return schedules.find(slot => {
+    if (slot.id === ignoreId || slot.day !== candidate.day) return false;
+    return candidate.startTime < slot.endTime && candidate.endTime > slot.startTime;
+  });
+}
+
+export default function Timetable() {
+  const { courses, timetable, loading, addTimetableItem, updateTimetableItem, deleteTimetableItem, error, retry } = usePlanningScreen('timetable');
+
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
   const [newSchedule, setNewSchedule] = useState({
     courseId: '', day: 'Monday', startTime: '09:00', endTime: '10:00'
   });
+  const [formError, setFormError] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editSlot, setEditSlot] = useState(null);
+  const [editError, setEditError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   useEffect(() => {
     if (courses.length > 0 && !newSchedule.courseId) {
@@ -29,128 +54,229 @@ export default function Timetable() {
     }
   }, [courses, newSchedule.courseId]);
 
-  async function handleAddSchedule(e) {
-    e.preventDefault();
-    if (!newSchedule.courseId) { alert('Please select a course first.'); return; }
-    try {
-      await addTimetableItem({
-        courseId: newSchedule.courseId,
-        day: newSchedule.day,
-        startTime: newSchedule.startTime,
-        endTime: newSchedule.endTime
-      });
-    } catch (err) { console.error(err); alert('Couldn’t add this timetable entry. Check that the course is available and retry.'); }
-  }
-
-  async function handleDeleteSchedule(id) {
-    try { await deleteTimetableItem(id); }
-    catch (err) { console.error(err); }
-  }
-
   const processedSchedules = timetable.map(slot => {
-    const c = courses.find(c => c.id === slot.courseId);
-    return { ...slot, courseName: c?.name ?? (slot.name || 'Unknown'), color: c?.color ?? (slot.color || '#808080') };
+    const c = courses.find(course => course.id === slot.courseId);
+    return {
+      ...slot,
+      courseName: c?.name ?? (slot.name || 'Unknown'),
+      color: c?.color ?? (slot.color || '#6b7280'),
+    };
   });
 
   const grouped = DAYS_OF_WEEK.reduce((acc, day) => {
-    acc[day] = processedSchedules.filter(s => s.day === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+    acc[day] = processedSchedules
+      .filter(s => s.day === day)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
     return acc;
   }, {});
 
   const activeDays = DAYS_OF_WEEK.filter(d => grouped[d].length > 0);
 
+  const overlappingWithNew =
+    newSchedule.startTime && newSchedule.endTime && newSchedule.endTime > newSchedule.startTime
+      ? findOverlap(processedSchedules, newSchedule)
+      : null;
+
+  async function handleAddSchedule(e) {
+    e.preventDefault();
+    setFormError('');
+    if (!newSchedule.courseId) {
+      setFormError('Please select a course first.');
+      return;
+    }
+    if (newSchedule.endTime <= newSchedule.startTime) {
+      setFormError('End time must be after start time.');
+      return;
+    }
+    try {
+      await addTimetableItem({
+        courseId: newSchedule.courseId,
+        day: newSchedule.day,
+        startTime: newSchedule.startTime,
+        endTime: newSchedule.endTime,
+      });
+    } catch (err) {
+      console.error(err);
+      setFormError('Couldn’t add this class. Check that the course is available and try again.');
+    }
+  }
+
+  function startEditing(slot) {
+    setEditingId(slot.id);
+    setEditSlot({
+      courseId: slot.courseId,
+      day: slot.day,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+    });
+    setEditError('');
+  }
+
+  async function handleSaveEdit() {
+    if (!editSlot) return;
+    setEditError('');
+    if (editSlot.endTime <= editSlot.startTime) {
+      setEditError('End time must be after start time.');
+      return;
+    }
+    try {
+      await updateTimetableItem(editingId, editSlot);
+      setEditingId(null);
+      setEditSlot(null);
+    } catch (err) {
+      console.error(err);
+      setEditError('Couldn’t update this class. Please retry.');
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    try {
+      await deleteTimetableItem(deleteTarget.id);
+      if (editingId === deleteTarget.id) {
+        setEditingId(null);
+        setEditSlot(null);
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
   if (error) return <PlanningError retry={retry} />;
+
   return (
-    <div className="animate-fade-in" style={{ maxWidth: 1100, margin: '0 auto' }}>
+    <div className="animate-fade-in page-shell">
+      <PageHeader
+        title="Timetable"
+        subtitle="Manage your weekly class schedule"
+        actions={
+          <div style={{ display: 'inline-flex', gap: '0.35rem', background: 'var(--bg-secondary)', border: '1px solid var(--bg-tertiary)', borderRadius: 'var(--radius-control)', padding: '0.2rem' }} role="group" aria-label="Schedule view">
+            <button
+              type="button"
+              className={`btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={viewMode === 'grid'}
+              onClick={() => setViewMode('grid')}
+            >
+              <LayoutGrid size={14} /> Week Grid
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${viewMode === 'list' ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
+            >
+              <List size={14} /> Day List
+            </button>
+          </div>
+        }
+      />
 
-      {/* Page header */}
-      <div style={{ marginBottom: '2rem' }}>
-        <h1 style={{ fontFamily: "'Outfit', sans-serif", fontSize: 'clamp(1.8rem, 4vw, 2.4rem)', fontWeight: 800, letterSpacing: '-0.03em', marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
-          Timetable
-        </h1>
-        <p style={{ color: 'var(--text-secondary)', fontWeight: 500, fontSize: '1rem' }}>Manage your weekly class schedule</p>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '1.5rem', alignItems: 'start' }}>
-
+      <div className="split-layout">
         {/* ── Add Schedule Panel ── */}
-        <div className="db-panel" style={{ position: 'sticky', top: '1.5rem' }}>
+        <div className="db-panel">
           <div className="db-panel-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
               <span className="db-panel-title">Add Class</span>
             </div>
           </div>
 
           {courses.length === 0 && !loading ? (
-            <div style={{ padding: '1.25rem', borderRadius: 12, background: 'color-mix(in srgb, var(--warning) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--warning) 25%, transparent)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--warning)' }}>You need to create a course first.</p>
-              <Link to="/courses" style={{ padding: '0.55rem 1rem', borderRadius: 8, background: 'var(--warning)', color: '#fff', fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '0.85rem', textDecoration: 'none', textAlign: 'center' }}>
+            <div style={{
+              padding: '1.15rem', borderRadius: 'var(--radius-item)',
+              background: 'color-mix(in srgb, var(--warning) 10%, var(--bg-primary))',
+              border: '1px solid color-mix(in srgb, var(--warning) 30%, transparent)',
+              display: 'flex', flexDirection: 'column', gap: '0.75rem',
+            }}>
+              <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--warning-text)' }}>
+                You need to create a course first.
+              </p>
+              <Link to="/courses" className="btn btn-warning btn-sm w-full">
                 Go to Courses
               </Link>
             </div>
           ) : (
-            <form onSubmit={handleAddSchedule} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <Field label="Course">
+            <form onSubmit={handleAddSchedule} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+              {formError && (
+                <div className="status-banner status-banner-error" role="alert" style={{ marginBottom: 0 }}>
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="tt-course" className="form-label">Course</label>
                 <select
+                  id="tt-course"
                   className="form-select"
                   value={newSchedule.courseId}
                   onChange={e => setNewSchedule({ ...newSchedule, courseId: e.target.value })}
                   required
-                  style={{ padding: '0.75rem 1rem', borderRadius: 10, fontSize: '0.92rem' }}
                 >
                   {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
-              </Field>
+              </div>
 
-              <Field label="Day">
+              <div>
+                <label htmlFor="tt-day" className="form-label">Day</label>
                 <select
+                  id="tt-day"
                   className="form-select"
                   value={newSchedule.day}
                   onChange={e => setNewSchedule({ ...newSchedule, day: e.target.value })}
-                  style={{ padding: '0.75rem 1rem', borderRadius: 10, fontSize: '0.92rem' }}
                 >
                   {DAYS_OF_WEEK.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
-              </Field>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <Field label="Start">
-                  <input type="time" className="form-input" value={newSchedule.startTime}
-                    onChange={e => setNewSchedule({ ...newSchedule, startTime: e.target.value })}
-                    required style={{ padding: '0.75rem 0.8rem', borderRadius: 10, fontSize: '0.92rem' }} />
-                </Field>
-                <Field label="End">
-                  <input type="time" className="form-input" value={newSchedule.endTime}
-                    onChange={e => setNewSchedule({ ...newSchedule, endTime: e.target.value })}
-                    required style={{ padding: '0.75rem 0.8rem', borderRadius: 10, fontSize: '0.92rem' }} />
-                </Field>
               </div>
 
-              <button type="submit" disabled={courses.length === 0}
-                style={{
-                  padding: '0.8rem', borderRadius: 10, border: 'none',
-                  background: 'var(--text-primary)', color: 'var(--bg-primary)',
-                  fontFamily: "'Inter', sans-serif", fontWeight: 700, fontSize: '0.9rem',
-                  cursor: courses.length === 0 ? 'not-allowed' : 'pointer',
-                  opacity: courses.length === 0 ? 0.5 : 1,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
-                  transition: 'opacity 0.15s'
-                }}
-                onMouseEnter={e => { if (courses.length > 0) e.currentTarget.style.opacity = '0.85'; }}
-                onMouseLeave={e => { if (courses.length > 0) e.currentTarget.style.opacity = '1'; }}
-              >
-                <Plus size={17} /> Save Schedule
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem' }}>
+                <div>
+                  <label htmlFor="tt-start" className="form-label">Start</label>
+                  <input
+                    id="tt-start"
+                    type="time"
+                    className="form-input"
+                    value={newSchedule.startTime}
+                    onChange={e => { setFormError(''); setNewSchedule({ ...newSchedule, startTime: e.target.value }); }}
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="tt-end" className="form-label">End</label>
+                  <input
+                    id="tt-end"
+                    type="time"
+                    className="form-input"
+                    value={newSchedule.endTime}
+                    onChange={e => { setFormError(''); setNewSchedule({ ...newSchedule, endTime: e.target.value }); }}
+                    required
+                  />
+                </div>
+              </div>
+
+              {overlappingWithNew && (
+                <div className="status-banner status-banner-warning" role="status" style={{ marginBottom: 0, fontSize: '0.8rem' }}>
+                  <span>
+                    Overlaps with <strong>{overlappingWithNew.courseName}</strong> ({overlappingWithNew.startTime}–{overlappingWithNew.endTime}).
+                  </span>
+                </div>
+              )}
+
+              <button type="submit" disabled={courses.length === 0} className="btn btn-primary w-full" style={{ padding: '0.75rem' }}>
+                <Plus size={16} /> Save Schedule
               </button>
             </form>
           )}
         </div>
 
-        {/* ── Schedule Grid ── */}
-        <div className="db-panel" style={{ minHeight: 340 }}>
+        {/* ── Weekly Schedule Panel ── */}
+        <div className="db-panel">
           <div className="db-panel-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#818cf8' }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: 'var(--accent-primary)' }} />
               <span className="db-panel-title">Weekly Schedule</span>
             </div>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
@@ -159,61 +285,181 @@ export default function Timetable() {
           </div>
 
           {loading ? (
-            <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading schedule...</div>
+            <StateCard variant="loading" title="Loading schedule…" compact />
           ) : processedSchedules.length === 0 ? (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem', gap: '0.75rem', color: 'var(--text-secondary)' }}>
-              <CalendarIcon size={40} style={{ opacity: 0.2 }} />
-              <p style={{ fontWeight: 600 }}>No classes scheduled yet</p>
-              <p style={{ fontSize: '0.85rem' }}>Add a class using the panel on the left.</p>
+            <StateCard
+              variant="empty"
+              compact
+              icon={<CalendarIcon size={22} />}
+              title="No classes scheduled yet"
+              message="Use the Add Class form to build your weekly timetable."
+            />
+          ) : viewMode === 'grid' ? (
+            <div className="timetable-grid-scroll">
+              <div className="timetable-week-grid">
+                {DAYS_OF_WEEK.map(day => (
+                  <div key={day} className="timetable-day-col">
+                    <div className="timetable-day-col-header">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: DAY_COLORS[day] }} />
+                        {SHORT_DAYS[day]}
+                      </span>
+                      <span style={{ fontSize: '0.7rem', opacity: 0.8 }}>{grouped[day].length}</span>
+                    </div>
+                    {grouped[day].length === 0 ? (
+                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.74rem', color: 'var(--text-secondary)', opacity: 0.65 }}>
+                        Free
+                      </div>
+                    ) : (
+                      grouped[day].map(slot => (
+                        <div
+                          key={slot.id}
+                          className="timetable-slot-chip"
+                          style={{ borderLeft: `3px solid ${slot.color}` }}
+                        >
+                          <div style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-primary)', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
+                            {slot.courseName}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                            <Clock size={11} /> {slot.startTime}–{slot.endTime}
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.3rem', marginTop: '0.2rem' }}>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{ width: 24, height: 24 }}
+                              onClick={() => { setViewMode('list'); startEditing(slot); }}
+                              title="Edit class"
+                              aria-label={`Edit ${slot.courseName}`}
+                            >
+                              <Edit2 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn icon-btn-danger"
+                              style={{ width: 24, height: 24 }}
+                              onClick={() => setDeleteTarget(slot)}
+                              title="Remove class"
+                              aria-label={`Remove ${slot.courseName}`}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
               {activeDays.map(day => (
                 <div key={day}>
-                  {/* Day label */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
-                    <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: DAY_COLORS[day], flexShrink: 0 }} />
-                    <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: '0.8rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-secondary)' }}>{day}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.65rem' }}>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: DAY_COLORS[day], flexShrink: 0 }} />
+                    <span style={{ fontFamily: "'Outfit', sans-serif", fontSize: '0.8rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-secondary)' }}>
+                      {day}
+                    </span>
                     <div style={{ flex: 1, height: 1, background: 'var(--bg-tertiary)' }} />
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{grouped[day].length} class{grouped[day].length !== 1 ? 'es' : ''}</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                      {grouped[day].length} {grouped[day].length === 1 ? 'class' : 'classes'}
+                    </span>
                   </div>
 
-                  {/* Class rows */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {grouped[day].map(schedule => (
                       <div key={schedule.id} style={{
                         display: 'flex', alignItems: 'center', gap: '0.85rem',
-                        padding: '0.75rem 1rem',
-                        borderRadius: 10,
+                        padding: '0.75rem 0.95rem',
+                        borderRadius: 'var(--radius-item)',
                         background: 'var(--bg-primary)',
                         border: '1px solid var(--bg-tertiary)',
                         borderLeft: `4px solid ${schedule.color}`,
-                        transition: 'all 0.18s',
                       }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {schedule.courseName}
-                          </p>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 500 }}>
-                            <Clock size={12} />
-                            {schedule.startTime} — {schedule.endTime}
+                        {editingId === schedule.id && editSlot ? (
+                          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                            {editError && (
+                              <p role="alert" style={{ fontSize: '0.8rem', color: 'var(--danger)' }}>{editError}</p>
+                            )}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.5rem' }}>
+                              <select
+                                className="form-select"
+                                aria-label="Edit course"
+                                value={editSlot.courseId}
+                                onChange={e => setEditSlot({ ...editSlot, courseId: e.target.value })}
+                                style={{ padding: '0.45rem 0.65rem', fontSize: '0.85rem' }}
+                              >
+                                {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                              </select>
+                              <select
+                                className="form-select"
+                                aria-label="Edit day"
+                                value={editSlot.day}
+                                onChange={e => setEditSlot({ ...editSlot, day: e.target.value })}
+                                style={{ padding: '0.45rem 0.65rem', fontSize: '0.85rem' }}
+                              >
+                                {DAYS_OF_WEEK.map(d => <option key={d} value={d}>{d}</option>)}
+                              </select>
+                              <input
+                                type="time"
+                                className="form-input"
+                                aria-label="Edit start time"
+                                value={editSlot.startTime}
+                                onChange={e => setEditSlot({ ...editSlot, startTime: e.target.value })}
+                                style={{ padding: '0.45rem 0.65rem', fontSize: '0.85rem' }}
+                              />
+                              <input
+                                type="time"
+                                className="form-input"
+                                aria-label="Edit end time"
+                                value={editSlot.endTime}
+                                onChange={e => setEditSlot({ ...editSlot, endTime: e.target.value })}
+                                style={{ padding: '0.45rem 0.65rem', fontSize: '0.85rem' }}
+                              />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.45rem' }}>
+                              <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditingId(null); setEditSlot(null); }}>
+                                Cancel
+                              </button>
+                              <button type="button" className="btn btn-success btn-sm" onClick={handleSaveEdit}>
+                                <Save size={13} /> Save
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                        <button
-                          onClick={() => handleDeleteSchedule(schedule.id)}
-                          title="Remove class"
-                          style={{
-                            width: 30, height: 30, borderRadius: 8, flexShrink: 0,
-                            border: '1px solid var(--bg-tertiary)', background: 'transparent',
-                            color: 'var(--text-secondary)', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            transition: 'all 0.15s',
-                          }}
-                          onMouseEnter={e => { e.currentTarget.style.background = 'color-mix(in srgb, var(--danger) 10%, transparent)'; e.currentTarget.style.color = 'var(--danger)'; e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--danger) 30%, transparent)'; }}
-                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--bg-tertiary)'; }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        ) : (
+                          <>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <p style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: '0.18rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {schedule.courseName}
+                              </p>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)', fontSize: '0.78rem', fontWeight: 500 }}>
+                                <Clock size={12} />
+                                {schedule.startTime} — {schedule.endTime}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.35rem', flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                onClick={() => startEditing(schedule)}
+                                title="Edit class"
+                                aria-label={`Edit ${schedule.courseName}`}
+                              >
+                                <Edit2 size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-btn icon-btn-danger"
+                                onClick={() => setDeleteTarget(schedule)}
+                                title="Remove class"
+                                aria-label={`Remove ${schedule.courseName}`}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -222,17 +468,17 @@ export default function Timetable() {
             </div>
           )}
         </div>
-
       </div>
-    </div>
-  );
-}
 
-function Field({ label, children }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</label>
-      {children}
+      <ConfirmModal
+        open={!!deleteTarget}
+        title="Remove class from timetable?"
+        message={deleteTarget ? `Remove ${deleteTarget.courseName} (${deleteTarget.day}, ${deleteTarget.startTime}–${deleteTarget.endTime}) from your weekly schedule?` : ''}
+        confirmLabel="Remove Class"
+        busy={deleteBusy}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }
