@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { BookOpen, LogIn, UserPlus, Eye, EyeOff, Sun, Moon } from 'lucide-react';
 
 function mapAuthError(err) {
@@ -41,6 +41,10 @@ export default function Auth() {
 
   const { login, signup } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const rawFrom = location.state?.from;
+  const redirectTo = typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/';
+  const isPresetInvite = redirectTo.startsWith('/presets');
 
   function toggleTheme() {
     setTheme(prev => {
@@ -63,7 +67,7 @@ export default function Auth() {
       } else {
         await signup(email, password);
       }
-      navigate('/');
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       console.error(err);
       setError(mapAuthError(err));
@@ -93,6 +97,12 @@ export default function Auth() {
             {isLogin ? 'Welcome back, ready to study?' : 'Create an account to track your studies'}
           </p>
         </div>
+
+        {isPresetInvite && (
+          <div className="status-banner status-banner-success" role="status" style={{ marginBottom: '1rem' }}>
+            <span>Sign in or create an account to preview and import your shared course preset.</span>
+          </div>
+        )}
 
         {error && (
           <div className="status-banner status-banner-error" role="alert">

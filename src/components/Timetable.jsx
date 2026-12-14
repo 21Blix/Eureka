@@ -193,11 +193,16 @@ export default function Timetable() {
               display: 'flex', flexDirection: 'column', gap: '0.75rem',
             }}>
               <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--warning-text)' }}>
-                You need to create a course first.
+                You need to create a course first, or import a preset.
               </p>
-              <Link to="/courses" className="btn btn-warning btn-sm w-full">
-                Go to Courses
-              </Link>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                <Link to="/courses" className="btn btn-warning btn-sm w-full">
+                  Go to Courses
+                </Link>
+                <Link to="/presets" className="btn btn-secondary btn-sm w-full">
+                  Import a Preset
+                </Link>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleAddSchedule} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>

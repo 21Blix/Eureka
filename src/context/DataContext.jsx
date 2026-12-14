@@ -8,6 +8,7 @@ import { studyWeek, createOnce } from './retry-safe';
 import { initializeSemester, switchSemester, carryCourse } from './semesters';
 import { semesterViews } from './semester-views';
 import { createPlanner } from './planning';
+import { validateAndNormalizePreset, planPresetImport } from './presets';
 import {
   SemesterSetupScreen,
   SemesterLoadingScreen,
@@ -306,6 +307,60 @@ function AccountData({ currentUser, semester, setup, children }) {
     return session;
   };
 
+  // IMPORT PRESET (courses + timetable)
+  const importPreset = async (rawPreset, mode = 'merge') => {
+    const validated = validateAndNormalizePreset(rawPreset);
+    if (!validated.ok) throw new Error(validated.error);
+    const preset = validated.preset;
+
+    await planner.loadScreen('presets', { week: studyWeek(), today: studyWeek(), day: '', pages: 0 });
+    const existingCourses = planner.cache.get('courses')?.rows ?? [];
+    const existingTimetable = planner.cache.get('timetable')?.rows ?? [];
+
+    const plan = planPresetImport(preset, existingCourses, existingTimetable, mode);
+
+    if (plan.mode === 'replace') {
+      for (const course of existingCourses) {
+        await deleteCourse(course.id);
+      }
+      await planner.clearScoped('timetable');
+    }
+
+    const indexToCourseId = new Map();
+    for (const reused of plan.coursesReused) {
+      indexToCourseId.set(reused.presetIndex, reused.existingCourse.id);
+    }
+    for (const course of plan.coursesToCreate) {
+      const created = await addCourse({
+        name: course.name,
+        color: course.color,
+        generateTasks: course.generateTasks,
+      });
+      indexToCourseId.set(course.presetIndex, created.id);
+    }
+
+    let slotsCreated = 0;
+    for (const slot of plan.slotsToCreate) {
+      const courseId = slot.existingCourseId ?? indexToCourseId.get(slot.courseIndex);
+      if (!courseId) continue;
+      await addTimetableItem({
+        courseId,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+      });
+      slotsCreated++;
+    }
+
+    return {
+      coursesCreated: plan.coursesToCreate.length,
+      coursesReused: plan.coursesReused.length,
+      coursesRemoved: plan.coursesToRemove.length,
+      slotsCreated,
+      slotsSkipped: plan.slotsSkipped,
+    };
+  };
+
   // WIPE DATA
   const wipeOldData = async () => {
     const courses = await getDocs(query(collection(db, 'courses'), where('userId','==',currentUser.uid),
@@ -345,6 +400,7 @@ function AccountData({ currentUser, semester, setup, children }) {
       setTaskProgress: planner.setTaskProgress,
       deleteTask,
       addStudySession,
+      importPreset,
       wipeOldData
     }}>
       {children}

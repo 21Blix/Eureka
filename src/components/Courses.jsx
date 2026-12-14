@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useData, usePlanningScreen, PlanningError } from '../context/DataContext';
-import { BookOpen, Plus, Trash2, Edit2, AlertTriangle, Save } from 'lucide-react';
+import { BookOpen, Plus, Trash2, Edit2, AlertTriangle, Save, Share2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import CourseSemesters from './CourseSemesters';
 import PageHeader from './PageHeader';
 import StateCard from './StateCard';
@@ -103,6 +104,11 @@ function CoursesScreen({ semester }) {
       <PageHeader
         title="Courses"
         subtitle="Create and organise your subjects"
+        actions={
+          <Link to="/presets" className="btn btn-secondary btn-sm">
+            <Share2 size={14} /> Share / Import Preset
+          </Link>
+        }
       />
 
       {statusBanner && (

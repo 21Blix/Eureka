@@ -168,7 +168,7 @@ export function createPlanner(db, uid, read = getDocsFromServer, semester = null
       return page;
     });
     const jobs = [courses];
-    if (screen === 'timetable' || (screen === 'dashboard' && cache.has('timetable'))) {
+    if (screen === 'timetable' || screen === 'presets' || (screen === 'dashboard' && cache.has('timetable'))) {
       jobs.push(cache.load('timetable', () => fetchPage('timetable')));
     } else if (screen === 'dashboard') {
       jobs.push(cache.load('timetable/' + day, () => fetchPage('timetable', where('day','==', day))));

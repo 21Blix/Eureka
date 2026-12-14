@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider } from './context/DataContext';
 import { TimerProvider } from './context/TimerContext';
@@ -12,10 +12,14 @@ import WeeklyTasks from './components/WeeklyTasks';
 import StudyTimer from './components/StudyTimer';
 import StateCard from './components/StateCard';
 const Analytics = React.lazy(() => import('./components/Analytics'));
+const Presets = React.lazy(() => import('./components/Presets'));
 
 function PrivateRoute({ children }) {
   const { currentUser } = useAuth();
-  return currentUser ? children : <Navigate to="/login" />;
+  const location = useLocation();
+  if (currentUser) return children;
+  const from = `${location.pathname}${location.search}${location.hash}`;
+  return <Navigate to="/login" state={{ from }} replace />;
 }
 
 function App() {
@@ -39,6 +43,11 @@ function App() {
                   </React.Suspense>
                 } />
                 <Route path="timetable" element={<Timetable />} />
+                <Route path="presets" element={
+                  <React.Suspense fallback={<div className="page-shell"><StateCard variant="loading" title="Loading presets…" /></div>}>
+                    <Presets />
+                  </React.Suspense>
+                } />
                 <Route path="tasks" element={<WeeklyTasks />} />
                 <Route path="timer" element={<StudyTimer />} />
                 <Route path="analytics" element={
