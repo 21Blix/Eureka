@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTimer } from '../context/TimerContext';
+import EurekaLogo from './EurekaLogo';
 import {
   LayoutDashboard,
   Calendar,
   CheckSquare,
   Timer,
   BarChart2,
-  BookOpen,
   Library,
   Share2,
   LogOut,
@@ -301,7 +301,7 @@ export default function Layout() {
       <header className="mobile-header">
         <div className="flex items-center gap-2">
           <div className="sidebar-logo-icon" aria-hidden="true">
-            <BookOpen size={16} color="white" strokeWidth={2.2} />
+            <EurekaLogo size={30} />
           </div>
           <span className="sidebar-brand-wordmark" style={{ fontSize: '1.25rem' }}>Eureka</span>
         </div>
@@ -336,7 +336,7 @@ export default function Layout() {
         <div className="sidebar-brand-header">
           <div className="sidebar-brand-link">
             <div className="sidebar-logo-icon" aria-hidden="true">
-              <BookOpen size={17} color="white" strokeWidth={2.2} />
+              <EurekaLogo size={32} />
             </div>
             <span className="sidebar-brand-wordmark">Eureka</span>
           </div>

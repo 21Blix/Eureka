@@ -680,16 +680,50 @@ select option {
 }
 
 .auth-logo-badge {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: var(--accent-primary);
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
   margin-bottom: 0.9rem;
-  box-shadow: 0 6px 18px rgba(239, 1, 7, 0.28);
+  box-shadow: 0 6px 18px rgba(17, 24, 39, 0.12);
+}
+
+[data-theme='dark'] .auth-logo-badge {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.eureka-logo-svg {
+  display: block;
+}
+
+.eureka-logo-bg {
+  fill: #FFFFFF;
+  stroke: #E2E8F0;
+}
+
+.eureka-logo-stroke {
+  stroke: #172033;
+}
+
+.eureka-logo-cap {
+  fill: #172033;
+  stroke: #172033;
+}
+
+[data-theme='dark'] .eureka-logo-bg {
+  fill: #161C27;
+  stroke: #333C4F;
+}
+
+[data-theme='dark'] .eureka-logo-stroke {
+  stroke: #FFFFFF;
+}
+
+[data-theme='dark'] .eureka-logo-cap {
+  fill: #FFFFFF;
+  stroke: #FFFFFF;
 }
 
 .auth-title {
@@ -834,15 +868,13 @@ select option {
 }
 
 .sidebar-logo-icon {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
-  background-color: var(--accent-primary);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #FFFFFF;
 }
 
 .sidebar-brand-wordmark {

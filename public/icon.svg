@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <style>
+    .bg { fill: #FFFFFF; stroke: #E2E8F0; }
+    .bulb { stroke: #172033; }
+    .cap { fill: #172033; stroke: #172033; }
+    .stem { stroke: #EF0107; }
+    .filament { stroke: #EF0107; }
+    .ambient { opacity: 0; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #161C27; stroke: #333C4F; }
+      .bulb { stroke: #FFFFFF; }
+      .cap { fill: #FFFFFF; stroke: #FFFFFF; }
+      .stem { stroke: #EF0107; }
+      .filament { stroke: #FF3338; }
+      .ambient { opacity: 1; }
+    }
+  </style>
+  <defs>
+    <radialGradient id="ambient-red-adaptive" cx="50%" cy="44%" r="38%">
+      <stop offset="0%" stop-color="#EF0107" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#EF0107" stop-opacity="0" />
+    </radialGradient>
+    <filter id="red-glow-adaptive" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="2.4" result="blur" />
+      <feComponentTransfer in="blur" result="softBlur">
+        <feFuncA type="linear" slope="0.65" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="softBlur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect class="bg" x="2" y="2" width="124" height="124" rx="28" stroke-width="2" />
+  <circle class="ambient" cx="64" cy="52" r="46" fill="url(#ambient-red-adaptive)" />
+
+  <g transform="translate(64 64) scale(1.12) translate(-64 -66)">
+    <path class="stem" d="M 58.5 82.5 C 58.5 72.5, 55.8 64.5, 52.2 57.8" stroke-width="3.6" stroke-linecap="round" />
+    <path class="stem" d="M 69.5 82.5 C 69.5 72.5, 72.2 64.5, 75.8 57.8" stroke-width="3.6" stroke-linecap="round" />
+
+    <g filter="url(#red-glow-adaptive)">
+      <path
+        class="filament"
+        d="M 48.5 58.2 C 55.8 60.0, 72.0 50.8, 70.8 44.8 C 69.6 38.8, 60.2 39.4, 58.6 51.2 C 57.0 63.0, 71.0 66.2, 79.2 56.6"
+        stroke-width="4.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g>
+
+    <path
+      class="bulb"
+      d="M 50 84 C 50 74.5, 36 68.5, 36 51.5 A 28 28 0 1 1 92 51.5 C 92 68.5, 78 74.5, 78 84 Z"
+      stroke-width="4.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path class="bulb" d="M 51 92.5 H 77" stroke-width="4.6" stroke-linecap="round" />
+    <path class="bulb" d="M 53.5 100.5 H 74.5" stroke-width="4.6" stroke-linecap="round" />
+    <path class="cap" d="M 59 107.5 Q 64 111.5 69 107.5 Z" stroke-width="2" stroke-linejoin="round" />
+  </g>
+</svg>

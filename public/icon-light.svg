@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <filter id="red-glow-light" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.0" result="blur" />
+      <feComponentTransfer in="blur" result="softBlur">
+        <feFuncA type="linear" slope="0.55" />
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="softBlur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Squircle Background -->
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" />
+
+  <g transform="translate(64 64) scale(1.12) translate(-64 -66)">
+    <!-- Filament Stems -->
+    <path
+      d="M 58.5 82.5 C 58.5 72.5, 55.8 64.5, 52.2 57.8"
+      stroke="#EF0107"
+      stroke-width="3.6"
+      stroke-linecap="round"
+      opacity="0.92"
+    />
+    <path
+      d="M 69.5 82.5 C 69.5 72.5, 72.2 64.5, 75.8 57.8"
+      stroke="#EF0107"
+      stroke-width="3.6"
+      stroke-linecap="round"
+      opacity="0.92"
+    />
+
+    <!-- Cursive "e" Filament -->
+    <g filter="url(#red-glow-light)">
+      <path
+        d="M 48.5 58.2 C 55.8 60.0, 72.0 50.8, 70.8 44.8 C 69.6 38.8, 60.2 39.4, 58.6 51.2 C 57.0 63.0, 71.0 66.2, 79.2 56.6"
+        stroke="#EF0107"
+        stroke-width="4.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g>
+
+    <!-- Lightbulb Glass Outline -->
+    <path
+      d="M 50 84 C 50 74.5, 36 68.5, 36 51.5 A 28 28 0 1 1 92 51.5 C 92 68.5, 78 74.5, 78 84 Z"
+      stroke="#172033"
+      stroke-width="4.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Screw Base -->
+    <path d="M 51 92.5 H 77" stroke="#172033" stroke-width="4.6" stroke-linecap="round" />
+    <path d="M 53.5 100.5 H 74.5" stroke="#172033" stroke-width="4.6" stroke-linecap="round" />
+    <path d="M 59 107.5 Q 64 111.5 69 107.5 Z" fill="#172033" stroke="#172033" stroke-width="2" stroke-linejoin="round" />
+  </g>
+</svg>

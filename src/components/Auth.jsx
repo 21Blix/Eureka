@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { BookOpen, LogIn, UserPlus, Eye, EyeOff, Sun, Moon } from 'lucide-react';
+import { LogIn, UserPlus, Eye, EyeOff, Sun, Moon } from 'lucide-react';
+import EurekaLogo from './EurekaLogo';
 
 function mapAuthError(err) {
   const code = err?.code || '';
@@ -90,7 +91,7 @@ export default function Auth() {
       <div className="card auth-card animate-fade-in">
         <div className="auth-header">
           <div className="auth-logo-badge" aria-hidden="true">
-            <BookOpen size={24} strokeWidth={2.2} />
+            <EurekaLogo size={54} />
           </div>
           <h1 className="auth-title">Eureka</h1>
           <p className="auth-subtitle">
