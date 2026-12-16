@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTimer } from '../context/TimerContext';
+import { hasCompletedWalkthrough, markWalkthroughCompleted } from '../context/walkthrough';
+import AppWalkthrough from './AppWalkthrough';
 import EurekaLogo from './EurekaLogo';
 import {
   LayoutDashboard,
@@ -21,6 +23,7 @@ import {
   Pause,
   Save,
   AlertTriangle,
+  Compass,
 } from 'lucide-react';
 
 // ── Nav guard modal ──────────────────────────────────────────────────────────
@@ -210,6 +213,8 @@ export default function Layout() {
   });
 
   const [guardTarget, setGuardTarget] = useState(null);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
+  const [walkthroughStep, setWalkthroughStep] = useState(0);
 
   const {
     isActive, displaySeconds, selectedCourse, selectedCourseColor,
@@ -218,6 +223,29 @@ export default function Layout() {
 
   const sessionRunning = isActive || displaySeconds > 0;
   const showFloatingBar = sessionRunning && location.pathname !== '/timer';
+
+  // Auto-launch the walkthrough once for new users who haven't seen it yet.
+  useEffect(() => {
+    const uid = currentUser?.uid;
+    if (!uid) return;
+    if (!hasCompletedWalkthrough(uid)) {
+      setWalkthroughStep(0);
+      setWalkthroughOpen(true);
+    } else {
+      setWalkthroughOpen(false);
+    }
+  }, [currentUser?.uid]);
+
+  const handleFinishWalkthrough = useCallback(() => {
+    markWalkthroughCompleted(currentUser?.uid);
+    setWalkthroughOpen(false);
+  }, [currentUser?.uid]);
+
+  const restartWalkthrough = useCallback(() => {
+    setIsSidebarOpen(false);
+    setWalkthroughStep(0);
+    setWalkthroughOpen(true);
+  }, []);
 
   function toggleTheme() {
     setTheme(prev => {
@@ -273,14 +301,14 @@ export default function Layout() {
   }
 
   const navItems = [
-    { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-    { name: 'Courses', path: '/courses', icon: Library },
-    { name: 'Timetable', path: '/timetable', icon: Calendar },
-    { name: 'Presets', path: '/presets', icon: Share2 },
-    { name: 'Weekly Tasks', path: '/tasks', icon: CheckSquare },
-    { name: 'Study Timer', path: '/timer', icon: Timer },
-    { name: 'Analytics', path: '/analytics', icon: BarChart2 },
-    { name: 'Info', path: '/info', icon: Info },
+    { name: 'Dashboard', path: '/', icon: LayoutDashboard, tourId: 'nav-dashboard' },
+    { name: 'Courses', path: '/courses', icon: Library, tourId: 'nav-courses' },
+    { name: 'Timetable', path: '/timetable', icon: Calendar, tourId: 'nav-timetable' },
+    { name: 'Presets', path: '/presets', icon: Share2, tourId: 'nav-presets' },
+    { name: 'Weekly Tasks', path: '/tasks', icon: CheckSquare, tourId: 'nav-tasks' },
+    { name: 'Study Timer', path: '/timer', icon: Timer, tourId: 'nav-timer' },
+    { name: 'Analytics', path: '/analytics', icon: BarChart2, tourId: 'nav-analytics' },
+    { name: 'Info', path: '/info', icon: Info, tourId: 'nav-info' },
   ];
 
   return (
@@ -308,6 +336,15 @@ export default function Layout() {
           <span className="sidebar-brand-wordmark" style={{ fontSize: '1.25rem' }}>Eureka</span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={restartWalkthrough}
+            title="Restart App Tour"
+            aria-label="Restart app walkthrough"
+          >
+            <Compass size={18} />
+          </button>
           <button
             type="button"
             className="btn-icon"
@@ -358,6 +395,7 @@ export default function Layout() {
               key={item.name}
               to={item.path}
               end={item.path === '/'}
+              data-tour={item.tourId}
               onClick={(e) => {
                 handleNavClick(e, item.path);
                 if (!guardTarget) setIsSidebarOpen(false);
@@ -382,6 +420,18 @@ export default function Layout() {
           <span className="sidebar-account-email" title={currentUser?.email || ''}>
             {currentUser?.email || 'user@example.com'}
           </span>
+
+          <button
+            type="button"
+            onClick={restartWalkthrough}
+            data-tour="restart-tour"
+            className="sidebar-btn sidebar-tour-btn"
+            title="Start or replay the guided app walkthrough"
+            aria-label="Restart App Tour"
+          >
+            <Compass size={15} strokeWidth={2} className="sidebar-btn-icon" />
+            <span>App Tour</span>
+          </button>
 
           <div className="sidebar-account-actions">
             <button
@@ -419,8 +469,15 @@ export default function Layout() {
       </aside>
 
       <main className={`main-content ${showFloatingBar ? 'has-floating-timer' : ''}`}>
-        <Outlet />
+        <Outlet context={{ restartWalkthrough }} />
       </main>
+
+      <AppWalkthrough
+        open={walkthroughOpen}
+        stepIndex={walkthroughStep}
+        onStepChange={setWalkthroughStep}
+        onFinish={handleFinishWalkthrough}
+      />
 
       {showFloatingBar && (
         <FloatingSessionBar

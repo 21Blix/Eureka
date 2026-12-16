@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
   Shield,
   FileText,
@@ -11,6 +11,7 @@ import {
   Moon,
   Eye,
   EyeOff,
+  Compass,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from './PageHeader';
@@ -144,6 +145,8 @@ function DeleteAccountModal({ open, email, busy, error, onConfirm, onCancel }) {
 
 export default function Info() {
   const { currentUser, deleteAccount } = useAuth();
+  const outletContext = useOutletContext();
+  const restartWalkthrough = outletContext?.restartWalkthrough;
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -268,6 +271,31 @@ export default function Info() {
               </div>
             </div>
           </section>
+
+          {restartWalkthrough && (
+            <section className="card info-walkthrough-card">
+              <div className="info-walkthrough-copy">
+                <div className="info-walkthrough-icon" aria-hidden="true">
+                  <Compass size={19} />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '1.05rem', marginBottom: '0.25rem' }}>App Walkthrough</h2>
+                  <p className="text-muted" style={{ fontSize: '0.86rem', lineHeight: 1.5 }}>
+                    Need a quick refresher on courses, timetable, presets, weekly tasks, study timer, or analytics?
+                    Replay the guided tour anytime.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={restartWalkthrough}
+              >
+                <Compass size={16} />
+                <span>Restart Walkthrough</span>
+              </button>
+            </section>
+          )}
 
           <section className="card danger-zone-card">
             <div className="danger-zone-header">

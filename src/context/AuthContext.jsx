@@ -18,6 +18,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { clearWalkthroughState } from './walkthrough';
 
 const AuthContext = createContext();
 
@@ -72,6 +73,7 @@ export function AuthProvider({ children }) {
       localStorage.removeItem(`eureka-timer-state:${uid}`);
       localStorage.removeItem('eureka-timer-state');
       localStorage.removeItem(`eureka-presets:${uid}`);
+      clearWalkthroughState(uid);
     } catch {
       // Ignore storage cleanup errors
     }
