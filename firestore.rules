@@ -46,6 +46,7 @@ service cloud.firestore {
           resource.data.activeSemesterId != request.resource.data.activeSemesterId &&
           archivedAfter(resource.data.activeSemesterId))
       );
+      allow delete: if self();
     }
     match /semesters/{id} {
       function nextActive() { return getAfter(prefPath()).data.activeSemesterId == id; }
@@ -59,6 +60,7 @@ service cloud.firestore {
             get(prefPath()).data.activeSemesterId == id && !nextActive()) ||
           (resource.data.status == 'archived' && request.resource.data.status == 'active' && nextActive())
         );
+      allow delete: if ownsStored() && !existsAfter(prefPath());
     }
 
     function ownedTarget(kind, id) {

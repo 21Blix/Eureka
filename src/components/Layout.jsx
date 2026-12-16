@@ -11,6 +11,7 @@ import {
   BarChart2,
   Library,
   Share2,
+  Info,
   LogOut,
   Menu,
   X,
@@ -279,6 +280,7 @@ export default function Layout() {
     { name: 'Weekly Tasks', path: '/tasks', icon: CheckSquare },
     { name: 'Study Timer', path: '/timer', icon: Timer },
     { name: 'Analytics', path: '/analytics', icon: BarChart2 },
+    { name: 'Info', path: '/info', icon: Info },
   ];
 
   return (

@@ -11,6 +11,8 @@ import Timetable from './components/Timetable';
 import WeeklyTasks from './components/WeeklyTasks';
 import StudyTimer from './components/StudyTimer';
 import StateCard from './components/StateCard';
+import Info, { PublicLegalPage } from './components/Info';
+import CookieBanner from './components/CookieBanner';
 const Analytics = React.lazy(() => import('./components/Analytics'));
 const Presets = React.lazy(() => import('./components/Presets'));
 
@@ -30,6 +32,8 @@ function App() {
           <TimerProvider>
             <Routes>
               <Route path="/login" element={<Auth />} />
+              <Route path="/privacy" element={<PublicLegalPage docType="privacy" />} />
+              <Route path="/terms" element={<PublicLegalPage docType="terms" />} />
               
               <Route path="/" element={
                 <PrivateRoute>
@@ -55,8 +59,10 @@ function App() {
                     <Analytics />
                   </React.Suspense>
                 } />
+                <Route path="info" element={<Info />} />
               </Route>
             </Routes>
+            <CookieBanner />
           </TimerProvider>
         </DataProvider>
       </AuthProvider>

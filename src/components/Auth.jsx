@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { LogIn, UserPlus, Eye, EyeOff, Sun, Moon } from 'lucide-react';
 import EurekaLogo from './EurekaLogo';
+import './info.css';
 
 function mapAuthError(err) {
   const code = err?.code || '';
@@ -46,6 +47,7 @@ export default function Auth() {
   const rawFrom = location.state?.from;
   const redirectTo = typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/';
   const isPresetInvite = redirectTo.startsWith('/presets');
+  const accountDeleted = Boolean(location.state?.accountDeleted);
 
   function toggleTheme() {
     setTheme(prev => {
@@ -98,6 +100,12 @@ export default function Auth() {
             {isLogin ? 'Welcome back, ready to study?' : 'Create an account to track your studies'}
           </p>
         </div>
+
+        {accountDeleted && (
+          <div className="status-banner status-banner-success" role="status" style={{ marginBottom: '1rem' }}>
+            <span>Your account and all associated study data have been permanently deleted.</span>
+          </div>
+        )}
 
         {isPresetInvite && (
           <div className="status-banner status-banner-success" role="status" style={{ marginBottom: '1rem' }}>
@@ -156,6 +164,15 @@ export default function Auth() {
             )}
           </div>
 
+          {!isLogin && (
+            <p className="auth-legal-notice">
+              By creating an account, you confirm you are at least 13 years old (with parent/guardian
+              permission if under the legal age in your country) and agree to our{' '}
+              <Link to="/terms" className="legal-link">Terms of Service</Link> and{' '}
+              <Link to="/privacy" className="legal-link">Privacy Policy</Link>.
+            </p>
+          )}
+
           <button
             type="submit"
             className="btn btn-primary w-full"
@@ -184,6 +201,14 @@ export default function Auth() {
           >
             {isLogin ? 'Sign Up' : 'Sign In'}
           </button>
+        </div>
+
+        <div className="auth-legal-links">
+          <Link to="/privacy">Privacy Policy</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/privacy#cookies">Cookies</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/terms">Terms of Service</Link>
         </div>
       </div>
     </div>
