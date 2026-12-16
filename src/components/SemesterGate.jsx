@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   AlertCircle,
-  BookOpen,
   Calendar,
   CheckCircle2,
   CheckSquare,
@@ -13,6 +12,7 @@ import {
   Timer,
 } from 'lucide-react';
 import './semester-gate.css';
+import EurekaLogo from './EurekaLogo';
 
 const MIGRATION_STEPS = [
   { key: 'courses', label: 'Courses', icon: Library },
@@ -45,7 +45,7 @@ export function SemesterSetupScreen({ migrationStep = 0, resuming, error, onResu
           <div className="semester-gate-header">
             <div className="semester-gate-brand">
               <div className="semester-gate-logo" aria-hidden="true">
-                <BookOpen size={17} color="white" strokeWidth={2.2} />
+                <EurekaLogo size={32} />
               </div>
               <span className="semester-gate-wordmark">Eureka</span>
             </div>
@@ -157,7 +157,7 @@ export function SemesterLoadingScreen() {
       <section className="semester-gate-card semester-gate-loading" aria-label="Loading semester">
         <div className="semester-gate-brand">
           <div className="semester-gate-logo" aria-hidden="true">
-            <BookOpen size={17} color="white" strokeWidth={2.2} />
+            <EurekaLogo size={32} />
           </div>
           <span className="semester-gate-wordmark">Eureka</span>
         </div>
@@ -182,7 +182,7 @@ export function SemesterErrorScreen({ error, onRetry }) {
           <div className="semester-gate-header">
             <div className="semester-gate-brand">
               <div className="semester-gate-logo" aria-hidden="true">
-                <BookOpen size={17} color="white" strokeWidth={2.2} />
+                <EurekaLogo size={32} />
               </div>
               <span className="semester-gate-wordmark">Eureka</span>
             </div>

@@ -84,11 +84,9 @@
 }
 
 .semester-gate-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  background-color: var(--accent-primary);
-  color: #ffffff;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
