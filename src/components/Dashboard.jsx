@@ -3,27 +3,13 @@ import { studyWeek } from '../context/retry-safe';
 import { usePlanningScreen, PlanningError } from '../context/DataContext';
 import { format, parse, isAfter, isBefore, differenceInMinutes } from 'date-fns';
 import { Link } from 'react-router-dom';
-import { Clock, BookOpen, CheckCircle2, Play, ArrowRight, BarChart2, Calendar } from 'lucide-react';
+import { Clock, BookOpen, CheckCircle2, Play, ArrowRight, BarChart2, Calendar, RefreshCw } from 'lucide-react';
 import StateCard from './StateCard';
-
-const STUDY_QUOTES = [
-  { q: 'Small, steady sessions beat last-minute marathons every time.', a: 'Study Principle' },
-  { q: 'We are what we repeatedly do. Excellence, then, is not an act, but a habit.', a: 'Will Durant' },
-  { q: 'The secret of getting ahead is getting started.', a: 'Mark Twain' },
-  { q: 'Focus on the next twenty-five minutes; the rest of the week will follow.', a: 'Deep Work' },
-  { q: 'Understanding beats memorization—explain it simply to prove you know it.', a: 'Richard Feynman' },
-  { q: 'Consistency compounds faster than intensity.', a: 'Academic Note' },
-  { q: 'Success is the sum of small efforts, repeated day in and day out.', a: 'Robert Collier' },
-  { q: 'Start where you are. Use what you have. Do what you can.', a: 'Arthur Ashe' },
-  { q: 'An hour of focused study is worth three hours of distracted scrolling.', a: 'Focus Rule' },
-  { q: 'Review today what you learned today, and tomorrow will feel effortless.', a: 'Spaced Repetition' },
-  { q: 'Clarity comes from action, not from staring at the syllabus.', a: 'Study Principle' },
-  { q: 'Every expert was once a beginner who kept showing up.', a: 'Helen Hayes' },
-];
+import { getRandomQuote } from '../data/quotes';
 
 export default function Dashboard() {
   const { courses, timetable, tasks, loading, error, retry } = usePlanningScreen('dashboard');
-  const [quote] = useState(() => STUDY_QUOTES[Math.floor(Math.random() * STUDY_QUOTES.length)]);
+  const [quote, setQuote] = useState(() => getRandomQuote());
   const [currentTime, setCurrentTime] = useState(() => new Date());
 
   const today = new Date();
@@ -117,12 +103,28 @@ export default function Dashboard() {
               Good {getTimeOfDay()}!
             </h1>
             {quote && (
-              <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', fontStyle: 'italic', maxWidth: 380, lineHeight: 1.55, marginTop: '0.6rem' }}>
-                &ldquo;{quote.q}&rdquo;
-                <span style={{ display: 'block', marginTop: '0.25rem', fontStyle: 'normal', fontWeight: 700, color: 'var(--text-secondary)', fontSize: '0.7rem', letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.75 }}>
-                  — {quote.a}
-                </span>
-              </p>
+              <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', fontStyle: 'italic', maxWidth: 400, lineHeight: 1.55, marginTop: '0.6rem' }}>
+                <p style={{ margin: 0 }}>&ldquo;{quote.text}&rdquo;</p>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.3rem' }}>
+                  <span style={{ fontStyle: 'normal', fontWeight: 700, color: 'var(--text-secondary)', fontSize: '0.7rem', letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.75 }}>
+                    — {quote.author}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuote(prev => getRandomQuote(prev?.id))}
+                    aria-label="Show another quote"
+                    title="Show another quote"
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                      background: 'transparent', border: 'none', padding: '0.15rem',
+                      color: 'var(--text-secondary)', opacity: 0.55, cursor: 'pointer',
+                      borderRadius: '4px', lineHeight: 1,
+                    }}
+                  >
+                    <RefreshCw size={12} />
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 
